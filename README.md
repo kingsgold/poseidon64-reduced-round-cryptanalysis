@@ -1,6 +1,7 @@
 # PPL-157 — Poseidon-64 Reduced-Round Cryptanalysis Release (`r04/release`)
 
 **Author:** Alex Lee (`alex@hushantech.com`)  
+**Date:** December 20, 2026 (submission-ready draft; 19 verified references)  
 **Target:** Poseidon-64 (Poseidon2 over Goldilocks $p = 2^{64} - 2^{32} + 1$, $t = 8$, $d = 7$, official full rounds $(R_F, R_P) = (8, 22)$, Compression Mode & arbitrary-IV Sponge Mode).  
 **Program:** Ethereum Foundation / Poseidon Initiative — Attack Reward Program 2026 (`https://prizeproblems.org/problems/157/`, `https://www.poseidon-initiative.info/`, deadline `2026-12-31`).
 
@@ -54,7 +55,7 @@ gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic c_verifier/verify_poseidon64_c9
 | Path | Purpose |
 |---|---|
 | [`README.md`](README.md) | This standalone reviewer and reproduction guide |
-| [`eprint_paper_r04.tex`](eprint_paper_r04.tex) | Self-contained IACR ePrint LaTeX manuscript (inline bibliography, standard packages) |
+| [`eprint_paper_r04.tex`](eprint_paper_r04.tex) | Single-file self-contained IACR ePrint LaTeX manuscript (19 verified inline references, standard packages; ready for direct Overleaf / TeX Live 2-pass PDF build) |
 | [`eprint_paper_r04.md`](eprint_paper_r04.md) | Synchronized Markdown companion of the ePrint manuscript |
 | [`verify_all.py`](verify_all.py) | One-command `env -i` end-to-end verification script (stdlib Python 3 only) |
 | [`c_verifier/verify_poseidon64_c99.c`](c_verifier/verify_poseidon64_c99.c) | Zero-shared-code standalone ISO C99 verifier |

@@ -1,7 +1,7 @@
 # Algebraic Mode-Specific Collapses and Zero-Cost DRL Gröbner Bases for Reduced-Round Poseidon-64 (Poseidon2-Goldilocks)
 
 **Author:** Alex Lee (`alex@hushantech.com`)  
-**Date:** December 18, 2026  
+**Date:** December 20, 2026  
 
 ---
 
@@ -27,7 +27,7 @@ with state width $t = 8$ (designated for 2-to-1 compression and rate-4 sponge ha
 1. **256-bit Collision Resistance** ($\ell = 4$ field elements at $t=8$, generic birthday bound $2^{128}$);
 2. **128-bit Preimage Resistance** ($\ell = 2$ field elements at $t=8$, generic bound $2^{128}$).
 
-The official Nov 2024 Poseidon Cryptanalysis Survey `[survey2024]` provided no concrete reduced-round attack table for Poseidon2-64 beyond generic CICO and univariate interpolation estimates. Subsequent 2025–2026 cryptanalyses—including linear subspace Gröbner attacks (`2025/954`), Graeffe+NTT polynomial lower bounds (`2025/1916`), skipping-class mode analyses (`2026/306`), linear/subspace trail bounds (`2026/967`, `2026/1692`, `2026/1792`), structured bivariate resultants (`2026/1905`), and Dixon–Bézout resultant refinements (`2026/3174`)—sharpened CICO-2 cryptanalysis. However, prior CICO-based models did not exploit two specific structural properties of official Poseidon2-64 with $M_E = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \otimes M_4$ and non-weak internal matrix $M_I = \mathrm{diag}(\mu) + J_8$.
+The official Nov 2024 Poseidon Cryptanalysis Survey `[survey2024]` provided no concrete reduced-round attack table for Poseidon2-64 beyond generic CICO and univariate interpolation estimates. Subsequent 2025–2026 cryptanalyses—including linear subspace Gröbner attacks (`2025/954`), Graeffe+NTT polynomial lower bounds (`2025/1916`), resultant-based CICO bounty solvers on Poseidon-256 and Poseidon2-31m/k (leaving Poseidon2-64 open) (`2026/150`), mode-specific round-skipping exploiting Kronecker external matrices in Poseidon2(b) (`2026/306`), cubic ($d=3$) degree annihilation on Poseidon (`2026/1254`), linear/subspace trail bounds (`2026/967`, `2026/1692`, `2026/1792`), structured bivariate resultants (`2026/1905`), and Dixon–Bézout resultant refinements (`2026/3174`)—sharpened CICO and algebraic cryptanalysis. However, prior work did not deliver a dedicated Goldilocks Poseidon2-64 ($t=8, d=7$) final-round $\lambda = -2^{55}$ collapse valid for arbitrary-IV Sponge Mode, zero-cost reduced DRL Gröbner bases proven full-rank across all official $R_P \le 22$ with exact Deferred-Flush Sparse Wiedemann matvec bounds, or cold-verified Goldilocks witnesses through 12 rounds.
 
 ### 1.1 Contributions
 
@@ -97,10 +97,10 @@ Define $\eta^{(k)} := 3 \cdot \mathrm{row}_k(M_4) \in \mathbb{F}_p^4$ ($0 \le k 
 
 ### Theorem 3.3 (Theorem B — Cascaded Two-Full-Round Skip for $R_F \ge 4$)
 The normals $q^{(k)} = \mathrm{row}_{4+k}(M_E^{-1}) - 128 \cdot \mathrm{row}_k(M_E^{-1})$ of $\mathcal{M}_m$ satisfy the uniform block ratio
-$$q^{(k)}_{4+i} = -\frac{130}{257}\, q^{(k)}_i \qquad \forall k \in \{0,\dots,m-1\},\; \forall i \in \{0,1,2,3\}. \tag{7}$$
+$$q^{(k)}_{4+i} = -\frac{130}{257}\, q^{(k)}_i \qquad \forall k \in \{0,\dots,m-1\},\; \forall i \in \{0,1,2,3\}. \tag{8}$$
 Setting $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ ($\kappa_1 = 257 \cdot 130^{-1} \bmod p$) on $4-m$ free pairs and solving the linear equations $q^{(k)} \cdot s^{(1)} = 0$ on $m$ constant pairs skips **both Round 0 and Round 1 at degree 0**, leaving $4-m$ free linear variables plus $m$ free 64-bit seeds.
 
-*Proof:* With $r^{(k)} := \mathrm{row}_k(M_4^{-1})$, $3 q^{(k)} = (-r^{(k)}, 2r^{(k)}) - 128(2r^{(k)}, -r^{(k)}) = (-257 r^{(k)}, 130 r^{(k)})$, yielding (7). Substituting $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ cancels $q^{(k)}_i u^{(1)}_i + q^{(k)}_{4+i} u^{(1)}_{4+i} = 0$ identically, leaving only a constant condition in $c^{(1)}$ absorbed by the $m$ constant pairs. $\square$
+*Proof:* With $r^{(k)} := \mathrm{row}_k(M_4^{-1})$, $3 q^{(k)} = (-r^{(k)}, 2r^{(k)}) - 128(2r^{(k)}, -r^{(k)}) = (-257 r^{(k)}, 130 r^{(k)})$, yielding (8). Substituting $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ cancels $q^{(k)}_i u^{(1)}_i + q^{(k)}_{4+i} u^{(1)}_{4+i} = 0$ identically, leaving only a constant condition in $c^{(1)}$ absorbed by the $m$ constant pairs. $\square$
 
 ### Theorem 3.4 & 3.5 (Theorems C & D — Aligned Krylov Basis & Antisymmetric Zero-Sum Collapse)
 - **Theorem C (Aligned Krylov Basis):** Choosing $e_Y \in \ker(e_0^T M_I^L)$ makes $Y$ enter non-linearly one partial round later than $X$, giving $\deg_Y = \deg_X / 7 = 7^{R_P^{\mathrm{eff}} - 1 + r_{f,1}}$ and exact resultant degree $D_I = 7^{2 R_F^{\mathrm{eff}} + R_P^{\mathrm{eff}}}$ ($7\times$ reduction over Bézout).
@@ -114,7 +114,7 @@ Setting $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ ($\kappa_1 = 257 \cdot 130^{-1} \bm
 In Goldilocks $\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$), define $\lambda := -2^{55} \equiv p - 2^{55} = \texttt{0xff7fffff00000001} \pmod p$. Then:
 1. $\lambda^7 \equiv -2 \pmod p$ (unique $7$-th root of $-2$ in $\mathbb{F}_p$).
 2. For $\tilde{\eta}^{(k)} := \mathrm{row}_k(M_4^{-1})$, $\tilde{\eta}^{(k)} \cdot y_A = \gamma_k \iff 2(u^{(R-1)}_k)^7 + (u^{(R-1)}_{4+k})^7 = \gamma_k$. For any homogeneous constraint ($\gamma_k = 0$), this collapses from degree 7 to the **exact degree-1 linear equation**
-   $$u^{(R-1)}_{4+k} - \lambda\, u^{(R-1)}_k = 0. \tag{11}$$
+   $$u^{(R-1)}_{4+k} - \lambda\, u^{(R-1)}_k = 0. \tag{12}$$
 
 *Proof:* In $\mathbb{F}_p$, $2^{64} \equiv 2^{32}-1 \implies 2^{96} = 2^{64}-2^{32} \equiv -1 \implies 2^{192} \equiv 1 \implies 2^{384} \equiv 1 \pmod p$. Hence $\lambda^7 = (-2^{55})^7 = -2^{385} = -2 \cdot 2^{384} \equiv -2 \pmod p$. Moreover $M_4^{-1} y_A = 2 z^{(R-1)}_A + z^{(R-1)}_B$, so $\tilde{\eta}^{(k)} \cdot y_A = 0 \iff (u^{(R-1)}_{4+k})^7 = -2 (u^{(R-1)}_k)^7 = (\lambda u^{(R-1)}_k)^7 \iff u^{(R-1)}_{4+k} = \lambda u^{(R-1)}_k$. $\square$
 
@@ -134,11 +134,11 @@ At $R_F = 2$ ($r_f = 1$), fixing $x_A = x_A^*$ gives $s^{(1)} = (130W, 257W)$ fo
 1. Across all official $R_P = 1..22$ ($m=4$) and $R_P = 2..22$ ($m=3$), the $(m+n)\times(m+n)$ leading system is invertible (verified across all $R_P \le 22$), yielding $g_r(s) = s_r^7 - (c_r + \sum_{j=0}^{n-1} M_{r,j} s_j) = 0$ ($0 \le r < n$).
 2. Since $\mathrm{LT}_{\mathrm{DRL}}(g_r) = s_r^7$ are pairwise coprime, $\{g_0,\dots,g_{n-1}\}$ is **already a reduced DRL Gröbner basis** (Buchberger's First Criterion) with $D_I = 7^n$ at $O(n^3)$ cost (zero F4/F5 cost).
 3. Deferring non-overflowing terms into `acc[n][7^{n-1}]` and flushing once (`drl_matvec_deferred_f`) satisfies for all $n \ge 1$:
-   $$M_{\mathrm{matvec}}(n) \le \frac{n^3 + 43n^2 + 354n + 288}{2401} \cdot 7^n, \qquad C_{\mathrm{opt}}(n) \le \left(1 + \frac{n^3 + 43n^2 + 354n + 288}{2401}\right) \cdot 7^n. \tag{13–14}$$
+   $$M_{\mathrm{matvec}}(n) \le \frac{n^3 + 43n^2 + 354n + 288}{2401} \cdot 7^n, \qquad C_{\mathrm{opt}}(n) \le \left(1 + \frac{n^3 + 43n^2 + 354n + 288}{2401}\right) \cdot 7^n. \tag{14–15}$$
 
 *Proof summary:* `acc[0]` holds $\le 7^{n-1}$ entries at $\frac{6n+8}{7}$ muls each ($\frac{294n+392}{2401} 7^n$); slices `acc[r]` ($r \ge 1$) hold $\le 7^{n-2}$ entries with $e_0 = 0$ at $\frac{6n+9}{7}$ muls each ($\frac{42n^2+21n-63}{2401} 7^n$), summing to exact dense flush cost $\frac{42n^2 + 315n + 329}{2401} 7^n$ (matching `2, 23, 236, 2261, 20678` for $n=1..5$). Sweep 1 adds $\le \frac{49n-49}{2401} 7^n$, and sweeps $2..n$ satisfy $\mathbb{E}[(z+1)k] = \frac{(n-2)(n+4)}{49}$ over $(n-1)7^{n-2}$ entries, adding $\le \frac{n^3 + n^2 - 10n + 8}{2401} 7^n$. Adding the $+7^n$ dot product gives $C_{\mathrm{opt}}(n)$. $\square$
 
-| $n$ | $D_I = 7^n$ | Unopt. Ref | **Deferred Actual** | **Proven Bound (13)** | Full Minpoly Muls | Bound $2 C_{\mathrm{opt}} D_I$ | Time |
+| $n$ | $D_I = 7^n$ | Unopt. Ref | **Deferred Actual** | **Proven Bound (14)** | Full Minpoly Muls | Bound $2 C_{\mathrm{opt}} D_I$ | Time |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 7 | 2 | **2** | 2.00 | 26 | 126 | 0.0000s |
 | 2 | 49 | 24 | **24** | 24.00 | 4,142 | 7,154 | 0.0002s |
@@ -146,7 +146,7 @@ At $R_F = 2$ ($r_f = 1$), fixing $x_A = x_A^*$ gives $s^{(1)} = (130W, 257W)$ fo
 | 4 | 2,401 | 2,660 | **2,456** | 2,456.00 | 22,904,254 | 23,323,314 | 0.3380s |
 | 5 | 16,807 | 26,166 | **22,806** | 22,806.00 | 1,327,235,666 | 1,331,551,382 | 21.7141s |
 
-> **Caveats & Classification:** (1) Full FGLM includes Horner eigenvector recovery ($+0.632\, C_{\mathrm{opt}} 7^n$ for $m=3$, $+0.896\, C_{\mathrm{opt}} 7^n$ for $m=4$) plus $\tilde{O}(D_I)$ Half-GCD BM and Cantor–Zassenhaus (note `r03/wiedemann_r03.c` uses quadratic BM at $D_I \le 16807$). (2) Because $x_A^*$ is instance-fixed rather than attacker-chosen, $m=4$ is strictly classified as **fixed-target $x_A^*$ preimage** (63.2% per instance, $\times 1.582$) / **fixed-target collision** (26.4% per instance, $\times 3.784$), while $m=3$ gives **100%-probability unconditional collisions** on every instance.
+> **Caveats & Classification:** (1) Full FGLM includes Horner eigenvector recovery ($+0.632\, C_{\mathrm{opt}} 7^n$ for $m=3$, $+0.896\, C_{\mathrm{opt}} 7^n$ for $m=4$) plus $\tilde{O}(D_I)$ Half-GCD BM and Cantor–Zassenhaus (note our concrete C99 reference benchmark in the companion research repository, `r03/wiedemann_r03.c`, uses quadratic BM at $D_I \le 16807$). (2) Because $x_A^*$ is instance-fixed rather than attacker-chosen, $m=4$ is strictly classified as **fixed-target $x_A^*$ preimage** (63.2% per instance, $\times 1.582$) / **fixed-target collision** (26.4% per instance, $\times 3.784$), while $m=3$ gives **100%-probability unconditional collisions** on every instance.
 
 ### 5.2 Theorem G — $R_F = 2$ Sponge Mode for Any Fixed IV
 
@@ -196,6 +196,12 @@ All **37 witnesses** (`30 Compression + 7 Sponge`; `27 grain_lfsr`, `7 official_
 
 *(Note: `heq` divides raw multiplications by the reduced-round hash cost $32 R_F + 12 R_P$ muls/call; symmetric $R_F \ge 4$ uses `2026/1905` scaling.)*
 
+**Analytical Complexity Models and Survey 2024 Baseline:**
+- *Nov 2024 Survey Univariate Interpolation Baseline `[survey2024]`:* Field-op cost $C_{\mathrm{interp}}(D) = D (\log_2 D)^2 \log_2(D p)$ (`data/complexity_comparison.json`). Under 1-hyperplane birthday collision search ($2^{96} \cdot C_{\mathrm{interp}} < 2^{128}$), naive Survey interpolation reaches only $R_P \le 4$ (6r) at $R_F=2$, $R_P \le 2$ (6r) at $R_F=4$, $R_P=0$ (6r) at $R_F=6$, and none at $R_F=8$; even our 1-hyperplane Theorems A–B alone extend this to $R_P \le 11$ (13r at $R_F=2$), $R_P \le 6$ (10r at $R_F=4$), and $R_P \le 2$ (8r at $R_F=6$), while at $R_F=2$ Theorem F\* ($m=3$) surpasses the Survey baseline by $+12$ to $+14$ partial rounds (and fixed-target $m=4$ by $+17$ to $+18$), and Theorem G by $+7$ to $+9$ (1-block $m=3$) and $+11$ to $+14$ (2-block $m=4$).
+- *Theorem F\* ($R_F=2$ Compression):* Per-solve cost $(2 + \alpha)\, C_{\mathrm{opt}}(n)\, 7^n$ with $C_{\mathrm{opt}}(n)$ from (15) and Horner recovery factor $\alpha = 0.6321$ ($m=3$ and single-root $m=4$ preimage) or $0.8963$ ($m=4$ collision), multiplied by Pollard-$\rho$ factor $3.1 \cdot 2^{32} \approx 2^{33.63}$ (or table birthday $\sqrt{\pi/2} \cdot 2^{32} \approx 2^{32.33}$) for $m=3$, and by $(1 - 2e^{-1})^{-1} \approx 3.784$ ($+1.92$ bits) for expected $m=4$ fixed-$x_A^*$ collisions.
+- *Theorem G ($R_F=2$ Sponge, Any Fixed $\mathrm{IV}$):* $O(1)$ univariate decoupling at $R_P=0$ ($4 \times 5{,}000 = 20{,}000$ muls); for $R_P \ge 1$, per-solve cost $(2 + \alpha)\, C_{\mathrm{opt}}(n)\, 7^n$ using either the proven worst-case matvec bound ($\le 6n - 5$ sweeps, full-bucket overflow/flush) or the conservative empirically calibrated envelope $(1 + 4.2 m^2 + 3.5 m R_P + 0.5 R_P^2) \cdot 7^n$ (upper-bounding all C99 measurements `33.73`, `36.97`, and `74.92` muls/$D_I$, matvec + 1 dot product), multiplied by $2^{33.63}$ Pollard-$\rho$ ($m=3$) or $\times 1.582$ / $\times 3.784$ 2-block multipliers ($m=4$).
+- *Symmetric $R_F \in \{4,6,8\}$ (Structured Bivariate Resultant Heuristic `[eprint2026_1905]`):* $C_{\mathrm{res}}(D_I, \deg_Y; \omega) = D_I \cdot (\deg_Y)^{1 - 1/\omega} \cdot (\log_2 D_I)^2$ (also used for the $R_F=2$ CICO-2 baseline) with $D_I = 7^{2 R_F^{\mathrm{eff}} + R_P^{\mathrm{eff}}}$ and $\deg_Y = 7^{\max(0,\, R_F^{\mathrm{eff}} + R_P^{\mathrm{eff}} - \mathbf{1}_{\mathrm{Krylov}})}$, where $\mathbf{1}_{\mathrm{Krylov}} = 1$ for $R_F=2$ (Theorems 1/A) and $R_F=4$ (Theorem B) Compression rows and $0$ otherwise, multiplied by $2^{64}$ for 256-bit collisions (and $1$ for 128-bit preimage), evaluated at Strassen ($\omega = 2.807$) and theoretical Coppersmith–Winograd ($\omega = 2.3728$).
+
 | Mode & Property ($< 2^{128}$) | $R_F$ | 2026 CICO-2 | **Our Best Reach (r01–r03)** | Assumption / Model ($\log_2$ cost) |
 |---|---:|---|---|---|
 | Comp. 256-bit Col. ($m=3$) | 2 | $R_P \le 8$ (10r) | **$R_P \le 16$ (18r) / 17 (19r) / 18 (20r)** | **Thm F\* UNCONDITIONAL** ($\rho$-raw 122.38, tbl 126.85, heq 125.79) |
@@ -217,7 +223,12 @@ Outer birthday search via Pollard-$\rho$ runs in $O(1)$ RAM, while inner Wiedema
 ### 7.3 Positioning vs. Prior Cryptanalysis & Countermeasures
 
 - **vs. Nov 2024 Survey & Bak–Hostettler (`2026/1905`):** Strictly improves reduced-round reach across all $R_F \in \{2,4,6,8\}$ in both Compression and arbitrary-IV Sponge modes, with zero F4/F5 assumption for $R_F = 2$.
-- **vs. Merz–Rodríguez García (`2026/306`, *Skipping Class*):** Targets **official Poseidon2-64** ($t=8$, Goldilocks, non-weak $M_I$) without weak-matrix assumptions, adding dual-row Compression collapses past prepended $M_E$, the Goldilocks $\lambda = -2^{55}$ Sponge collapse for any fixed IV, and zero-cost reduced DRL Gröbner bases verified across $R_P \le 22$.
+- **Credit & Differentiation vs. Merz–Rodríguez García (`2026/306`, *Skipping Class*), Bak et al. (`2026/150`), and Sanso–Vitto (`2026/1254`):** We explicitly credit Merz–Rodríguez García (`2026/306`) for pioneering round-skipping and direct mode-specific preimage/collision modeling exploiting Kronecker-structured external matrices $M_E = P \otimes M_4$ in Poseidon2(b). Beyond `[survey2024, eprint2026_150, eprint2026_306, eprint2026_1254, eprint2026_1905]`, our work contributes five concrete Poseidon2-64 advances:
+  1. Goldilocks-specific back-end collapse $\lambda = (-2)^{1/7} = -2^{55} \pmod p$ eliminating the final full round via $\tilde{\eta}^{(k)} = \mathrm{row}_k(M_4^{-1})$ in both Compression Mode and **arbitrary-IV Sponge Mode** (Theorem E);
+  2. explicit $t=8$ cascaded two-full-round skip via uniform ratio $-130/257$ (Theorem B), $7\times$ aligned Krylov $\deg_Y$ reduction (Theorem C), and antisymmetric zero-sum collapse (Theorem D) on non-weak official $M_I$;
+  3. zero-cost reduced DRL Gröbner bases verified full-rank across all official $R_P \le 22$ in both Compression (Theorem F\*) and arbitrary-IV Sponge (Theorem G) at $R_F = 2$, removing F4/F5 assumptions;
+  4. exact Deferred-Flush Sparse Wiedemann matvec bound (14) matched to exact integer equality in C99 (`2, 24, 252, 2456, 22806`), with full Horner recovery and explicit memory / `2025/1916` proxies; and
+  5. 37 cold-verified Goldilocks witnesses across all three constant schedules (`grain_lfsr`, `official_slice`, Survey `shake128`), complementing `2026/150` (which claimed Poseidon-256 and Poseidon2-31m/k resultant CICO bounties while leaving Poseidon2-64 open) and `2026/1254` (cubic $d=3$ degree annihilation on Poseidon).
 - **Mitigations:** Replacing $M_E = (I_2 + J_2)\otimes M_4$ with a full $8\times 8$ Cauchy/MDS external matrix (or breaking identical inter-block ratios across halves $A$ and $B$) prevents both Theorems A/B and Theorem E, while preserving full $R_F \ge 8$ retains the safety margin at $R_P = 22$.
 
 ---
@@ -234,20 +245,22 @@ This compiles `c_verifier/verify_poseidon64_c99.c` with `-std=c99 -O2 -Wall -Wex
 
 ## References
 
-- `[eprint2026_1905]` A. Bak and M. Hostettler, *A Better Bivariate Resultant Attack on Round-Reduced Poseidon*, IACR ePrint `2026/1905`, 2026.
-- `[eprint2026_1692]` A. S. Bhati, S. Tariq, and T. Ashur, *How to Attack Poseidon via Smart Subspace Restriction*, IACR ePrint `2026/1692`, 2026.
-- `[fglm1993]` FGLM Basis Conversion Algorithm (Faugère–Gianni–Lazard–Mora), referenced in `[survey2024]`.
-- `[poseidon2]` L. Grassi, D. Khovratovich, and M. Schofnegger, Poseidon2 Permutation Specification, 2023 (`[horizenlabs, survey2024]`).
-- `[survey2024]` L. Grassi, C. Rechberger, M. Schofnegger, and D. Khovratovich, Official Cryptanalysis Survey on Poseidon and Poseidon2, Poseidon Initiative, Nov. 2024.
-- `[eprint2026_967]` E. Li and G. Wang, *Revisiting Linear Subspace Trails in Poseidon*, IACR ePrint `2026/967`, 2026.
-- `[eprint2026_1792]` E. Li, F. Liu, and G. Wang, *Beyond Linear Subspace Trails: Nonlinear Subspaces for Gröbner Basis Attacks on Poseidon/Poseidon2 and Neptune*, IACR ePrint `2026/1792`, 2026.
-- `[horizenlabs]` HorizenLabs, Official Poseidon2 Reference (`poseidon2_rust_params.sage`, `poseidon2.rs`), `https://github.com/HorizenLabs/poseidon2`.
-- `[eprint2025_1916]` Z. Zhao, A. Sanso, G. Vitto, and J. Ding, *Graeffe-Based Attacks on Poseidon and NTT Lower Bounds*, IACR ePrint `2025/1916`, 2025.
-- `[eprint2025_954]` L. Grassi, K. Koschatko, and C. Rechberger, *Poseidon and Neptune: Gröbner Basis Cryptanalysis Exploiting Subspace Trails*, IACR ePrint `2025/954`, 2025.
-- `[eprint2026_306]` S.-P. Merz and À. Rodríguez García, *Skipping Class: Algebraic Attacks exploiting weak matrices and operation modes of Poseidon2(b)*, IACR ePrint `2026/306`, 2026.
-- `[poseidoninit]` Poseidon Initiative / Ethereum Foundation, Attack Reward Program 2026, `https://www.poseidon-initiative.info/` (verified open Dec. 18, 2026).
-- `[ppl157]` Prize Problem Ledger, PPL 157: Reduced-Round Attack on Poseidon-64, `https://prizeproblems.org/problems/157/` (verified open Dec. 18, 2026).
-- `[eprint2026_3174]` H. Suo, S. Chen, G. Liu, and M. Wang, *Improved Dixon Resultants: Applications to Poseidon*, IACR ePrint `2026/3174`, 2026.
-- `[vow1999]` P. C. van Oorschot and M. J. Wiener, Deterministic Pollard-$\rho$ / Cycle-Finding Collision Search ($O(1)$ memory via canonical-root map).
-- `[wiedemann1986]` D. H. Wiedemann, Sparse Krylov / Minimal-Polynomial Method over Finite Fields (paired with FGLM).
-- `[bundleddata]` PPL-157 Release Dataset (`data/*.json`, `witnesses/*.json`), bundled in `r04/release/`, Dec. 2026.
+- `[eprint2026_150]` A. Bak, A. Bariant, A. Boeuf, M. Hostettler, and G. Jazeron, *Claiming bounties on small scale Poseidon and Poseidon2 instances using resultant-based algebraic attacks*, IACR Cryptology ePrint Archive `2026/150`, 2026.
+- `[eprint2026_1905]` A. Bak and M. Hostettler, *A Better Bivariate Resultant Attack on Round-Reduced Poseidon*, IACR Cryptology ePrint Archive `2026/1905`, 2026.
+- `[eprint2026_1692]` A. S. Bhati, S. Tariq, and T. Ashur, *How to Attack Poseidon via Smart Subspace Restriction*, IACR Cryptology ePrint Archive `2026/1692`, 2026.
+- `[fglm1993]` J.-C. Faugère, P. M. Gianni, D. Lazard, and T. Mora, *Efficient Computation of Zero-Dimensional Gröbner Bases by Change of Ordering*, Journal of Symbolic Computation, 16(4):329–344, 1993.
+- `[poseidon2]` L. Grassi, D. Khovratovich, and M. Schofnegger, *Poseidon2: A Faster Version of the Poseidon Hash Function*, in *Progress in Cryptology – AFRICACRYPT 2023*, LNCS 14064, Springer, pp. 177–203, 2023 (IACR Cryptology ePrint Archive `2023/323`).
+- `[eprint2025_954]` L. Grassi, K. Koschatko, and C. Rechberger, *Poseidon and Neptune: Gröbner Basis Cryptanalysis Exploiting Subspace Trails*, IACR Trans. Symmetric Cryptol. 2025(2):34–86, 2025 (IACR Cryptology ePrint Archive `2025/954`).
+- `[survey2024]` L. Grassi, C. Rechberger, M. Schofnegger, and D. Khovratovich, *Survey of attacks on Poseidon and Poseidon2*, Poseidon Initiative Technical Report, Nov. 2024.
+- `[horizenlabs]` HorizenLabs, Official Poseidon2 Reference Implementation and Parameter Generator (`poseidon2_rust_params.sage`, `poseidon2.rs`), `https://github.com/HorizenLabs/poseidon2`.
+- `[eprint2026_1792]` E. Li, F. Liu, and G. Wang, *Beyond Linear Subspace Trails: Nonlinear Subspaces for Gröbner Basis Attacks on Poseidon/Poseidon2 and Neptune*, IACR Cryptology ePrint Archive `2026/1792`, 2026.
+- `[eprint2026_967]` E. Li and G. Wang, *Revisiting Linear Subspace Trails in Poseidon*, IACR Cryptology ePrint Archive `2026/967`, 2026.
+- `[eprint2026_306]` S.-P. Merz and À. Rodríguez García, *Skipping Class: Algebraic Attacks exploiting weak matrices and operation modes of Poseidon2(b)*, IACR Cryptology ePrint Archive `2026/306`, 2026.
+- `[poseidoninit]` Poseidon Initiative / Ethereum Foundation, Attack Reward Program 2026, `https://www.poseidon-initiative.info/` (verified open Dec. 20, 2026).
+- `[bundleddata]` PPL-157 Release Dataset, Empirical Benchmarks and Witness Verification Datasets (`data/*.json`, `witnesses/*.json`), bundled in `r04/release/`, Dec. 2026.
+- `[ppl157]` Prize Problem Ledger, PPL 157: Reduced-Round Attack on Poseidon-64, `https://prizeproblems.org/problems/157/` (verified open Dec. 20, 2026).
+- `[eprint2026_1254]` A. Sanso and G. Vitto, *Top Gun: Degree Annihilation Attacks on Poseidon*, IACR Cryptology ePrint Archive `2026/1254`, 2026.
+- `[eprint2026_3174]` H. Suo, S. Chen, G. Liu, and M. Wang, *Improved Dixon Resultants: Applications to Poseidon*, IACR Cryptology ePrint Archive `2026/3174`, 2026.
+- `[vow1999]` P. C. van Oorschot and M. J. Wiener, *Parallel Collision Search with Cryptanalytic Applications*, Journal of Cryptology, 12(1):1–28, 1999.
+- `[wiedemann1986]` D. H. Wiedemann, *Solving Sparse Linear Equations Over Finite Fields*, IEEE Transactions on Information Theory, 32(1):54–62, 1986.
+- `[eprint2025_1916]` Z. Zhao, A. Sanso, G. Vitto, and J. Ding, *Graeffe-Based Attacks on Poseidon and NTT Lower Bounds*, IACR Cryptology ePrint Archive `2025/1916`, 2025.
