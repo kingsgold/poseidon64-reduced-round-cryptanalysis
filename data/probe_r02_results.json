@@ -1,0 +1,82 @@
+{
+  "theorem_e_final_round_collapse": {
+    "lambda_hex": "0xff7fffff00000001",
+    "lambda_pow7_is_minus2": true,
+    "sponge_checks": [
+      {
+        "mode": "sponge_fixed_IV_0",
+        "RF": 2,
+        "RP": 0,
+        "deg_full_output": 49,
+        "deg_collapsed_equation": 7,
+        "final_full_round_skipped": true
+      },
+      {
+        "mode": "sponge_fixed_IV_0",
+        "RF": 4,
+        "RP": 0,
+        "deg_full_output": 2401,
+        "deg_collapsed_equation": 343,
+        "final_full_round_skipped": true
+      }
+    ]
+  },
+  "theorem_f_rf2_rp1_to_22_all_m4_FREE_DRL_GB": true,
+  "theorem_f_rf2_rp2_to_22_all_m3_FREE_DRL_GB": true,
+  "rf2_sweep_sample": [
+    {
+      "RP": 1,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": null
+    },
+    {
+      "RP": 2,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 3,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 4,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 5,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 6,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 20,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 21,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    },
+    {
+      "RP": 22,
+      "m4_E_W_rank": 4,
+      "m4_Gamma_full_rank_FREE_DRL_GB": true,
+      "m3_Gamma_full_rank_FREE_DRL_GB": true
+    }
+  ]
+}

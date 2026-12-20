@@ -1,0 +1,548 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!65!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\LT}{\mathrm{LT}_{\mathrm{DRL}}}
+\newcommand{\Trunc}{\mathrm{Trunc}}
+\newcommand{\IV}{\mathrm{IV}}
+\newcommand{\rank}{\mathrm{rank}}
+\newcommand{\diag}{\mathrm{diag}}
+
+\title{\textbf{Algebraic Mode-Specific Collapses and Zero-Cost DRL Gr\"obner Bases\\
+for Reduced-Round Poseidon-64 (Poseidon2-Goldilocks)}}
+
+\author{Alex Lee\\
+\texttt{alex@hushantech.com}}
+
+\date{December 18, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present new algebraic cryptanalysis against reduced-round \textbf{Poseidon-64}, defined as the official Poseidon2 permutation over the 64-bit Goldilocks prime $p = 2^{64} - 2^{32} + 1$ with state width $t = 8$, S-box $S(x) = x^7 \bmod p$, and full round count $(R_F, R_P) = (8, 22)$, in both Compression Mode ($H_{\mathrm{comp}}(x) = \Trunc_{\ell}(P(x) + x)$) and Sponge Mode ($r = 4, c = 4$, arbitrary fixed $\IV$).
+
+On the front end, we show that Poseidon2's block-circulant external matrix $M_E = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \otimes M_4$ admits two structural collapses: (1) a fixed top-half constant $x_A^* = \frac{1}{3} M_4^{-1}(c^{(0)}_B - 2c^{(0)}_A)$ eliminates all 256 bits of feed-forward and skips Round~0 at degree~0; and (2) dual-row linear functionals $\eta^{(k)} = 3 \cdot \mathrm{row}_k(M_4)$ preserve up to 7 free linear variables after Round~0 and cascade a degree-0 skip across the first two full rounds for symmetric $R_F \in \{4, 6, 8\}$. On the back end, we prove that the Goldilocks root $\lambda = (-2)^{1/7} = -2^{55} \pmod p$ collapses the entire final full round into a linear relation for both Compression Mode and arbitrary-IV Sponge Mode.
+
+Combining the front-end and back-end collapses at $R_F = 2$ yields \textbf{zero-cost reduced degree-reverse-lexicographic (DRL) Gr\"obner bases} verified full-rank across all official $R_P \in \{1,\dots,22\}$ in Compression Mode (Theorem~F*) and all $R_P \in \{0,\dots,22\}$ in Sponge Mode (Theorem~G), paired with an exact Deferred-Flush Sparse Wiedemann FGLM solver satisfying the proven dense matvec bound $M_{\mathrm{matvec}}(n) \le \frac{n^3 + 43n^2 + 354n + 288}{2401} \cdot 7^n$. Without invoking any Gr\"obner-basis precomputation assumption ($< 2^{128}$ field operations, including Horner root recovery), we obtain unconditional 256-bit collision breaks up to $R_P \le 16$ (18 rounds, $2^{122.38}$ Pollard-$\rho$ raw muls; 19 rounds at $2^{126.85}$ in table birthday; 20 rounds at $2^{125.79}$ in hash-call equivalents) in Compression Mode, fixed-target $x_A^*$ collisions up to $R_P \le 21$--$22$ (23--24 rounds, 26.4\% per random instance), and arbitrary-IV Sponge Mode 256-bit collisions up to $R_P \le 11$--$13$ (1-block) and $R_P \le 15$--$18$ (2-block, 100\% per instance at $[0,0,0,0]$). Under the heuristic resultant scaling of Bak--Hostettler (ePrint~2026/1905), symmetric $R_F \in \{4,6,8\}$ reaches up to $R_P \le 9$ ($R_F=4$), $R_P \le 5$ ($R_F=6$), and $R_P \le 2$ (full $R_F=8$) for Compression collisions, and $R_P = 0$ at full $R_F = 8$ for Sponge collisions. \textbf{Full-round official Poseidon2-64 $(R_F=8, R_P=22)$ remains unbroken.}
+
+All results are substantiated by \textbf{37 concrete cold-verified Goldilocks attack witnesses} (30 Compression and 7 Sponge, reaching 12 total rounds $R_F=2, R_P=10$ for 64-bit projections, 9 total rounds $R_F=4, R_P=5$, 8 total rounds $R_F=2, R_P=6$ for 192-bit projections, 7 total rounds $R_F=2, R_P=5$ for full 256-bit $x_A^*$ preimages, 6 total rounds for full 256-bit compression collisions, and 2--3 rounds in Sponge Mode), independently checked by a zero-shared-code ISO~C99 verifier (\texttt{verify\_poseidon64\_c99.c}) and a pure-Python verifier in a single empty-environment command.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Poseidon2, Poseidon-64, Goldilocks field, algebraic cryptanalysis, Sparse Wiedemann FGLM, reduced Gr\"obner basis, Sponge mode, Compression mode.
+
+\section{Introduction}
+\label{sec:intro}
+
+Poseidon2~\cite{poseidon2} is a prominent arithmetization-oriented cryptographic permutation widely deployed in zero-knowledge proof systems over 64-bit and 31-bit prime fields. In the Ethereum Foundation / Poseidon Initiative \emph{Attack Reward Program 2026} (Prize Problem Ledger PPL-157~\cite{ppl157,poseidoninit}), \textbf{Poseidon-64} refers specifically to Poseidon2 instantiated over the Goldilocks prime
+\begin{equation}
+\label{eq:goldilocks}
+p = 2^{64} - 2^{32} + 1 = \texttt{0xffffffff00000001} = 18446744069414584321,
+\end{equation}
+with state width $t = 8$ (designated for 2-to-1 compression and rate-4 sponge hashing in the official HorizenLabs specification~\cite{horizenlabs}), power S-box $S(x) = x^7 \bmod p$ ($d = 7$ is the minimal odd invertible exponent since $3, 5 \mid p-1$), and full round counts $(R_F, R_P) = (8, 22)$ (30 rounds total). This target is strictly distinct from Poseidon-31 over 31-bit primes. Under the program rules, reduced-round cryptanalytic breaks are benchmarked below $2^{128}$ work against:
+\begin{enumerate}
+\item \textbf{256-bit Collision Resistance} ($\ell = 4$ field elements at $t=8$, generic birthday bound $2^{128}$);
+\item \textbf{128-bit Preimage Resistance} ($\ell = 2$ field elements at $t=8$, generic bound $2^{128}$).
+\end{enumerate}
+
+The official Nov~2024 Poseidon Cryptanalysis Survey~\cite{survey2024} provided no concrete reduced-round attack table for Poseidon2-64 beyond generic CICO and univariate interpolation estimates. Subsequent 2025--2026 cryptanalyses---including linear subspace Gr\"obner attacks~\cite{eprint2025_954}, Graeffe+NTT polynomial lower bounds~\cite{eprint2025_1916}, skipping-class mode analyses~\cite{eprint2026_306}, linear/subspace trail bounds~\cite{eprint2026_967,eprint2026_1692,eprint2026_1792}, structured bivariate resultants~\cite{eprint2026_1905}, and Dixon--B\'ezout resultant refinements~\cite{eprint2026_3174}---sharpened CICO-2 cryptanalysis. However, prior CICO-based models did not exploit two specific structural properties of the official Poseidon2-64 Goldilocks permutation with $M_E = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \otimes M_4$ and non-weak internal matrix $M_I = \diag(\mu) + J_8$.
+
+\subsection{Contributions}
+\label{sec:contributions}
+
+We exploit both front-end and back-end algebraic structure of Poseidon2-64 in Compression and Sponge modes, delivering the following advances:
+\begin{itemize}
+\item \textbf{Front-End Compression Collapses (Section~\ref{sec:frontend}):}
+  In Theorem~\ref{thm:thm1}, fixing $x_A^* = \frac{1}{3} M_4^{-1}(c^{(0)}_B - 2c^{(0)}_A)$ eliminates all 4 feed-forward lanes and collapses Round~0 to degree~0 ($s^{(1)} = (130W, 257W)$). In Theorem~\ref{thm:thma}, choosing dual-row output projections $\eta^{(k)} = 3\cdot \mathrm{row}_k(M_4)$ skips prepended $M_E$ and Round~0 while preserving an $(8-m)$-dimensional affine subspace ($m=1 \Rightarrow 7$ linear degrees of freedom, $m=2 \Rightarrow 6$ degrees of freedom). In Theorem~\ref{thm:thmb}, a uniform block ratio $-\frac{130}{257}$ across all defining normals cascades a second degree-0 full-round skip across Round~1 for symmetric $R_F \in \{4,6,8\}$. Theorems~\ref{thm:thmc} and~\ref{thm:thmd} establish an aligned Krylov basis (7$\times$ reduction in Sylvester degree $\deg_Y$) and a universal antisymmetric zero-sum subspace collapse $W_- \subset Z_0$.
+
+\item \textbf{Back-End Goldilocks $\lambda = -2^{55}$ Collapse (Section~\ref{sec:backend}):}
+  In Theorem~\ref{thm:thme}, we prove that $\lambda = (-2)^{1/7} = -2^{55} = \texttt{0xff7fffff00000001} \pmod p$ satisfies $\lambda^7 \equiv -2 \pmod p$, allowing the output-side basis $\tilde{\eta}^{(k)} = \mathrm{row}_k(M_4^{-1})$ to collapse the entire final full round $R-1$ to the linear equation $u^{(R-1)}_{4+k} - \lambda u^{(R-1)}_k = 0$. Crucially, unlike Compression feed-forward tricks, Theorem~\ref{thm:thme} applies unconditionally in \textbf{Sponge Mode for any fixed $\IV$}.
+
+\item \textbf{Zero-Cost Reduced DRL Gr\"obner Bases and Deferred-Flush Sparse Wiedemann FGLM (Section~\ref{sec:fglm}):}
+  For $R_F = 2$, combining front-end and back-end collapses eliminates both full rounds ($R_F^{\mathrm{eff}} = 0$). By Buchberger's First Criterion, the inverted system $\{g_r\}_{r=0}^{n-1}$ with coprime leading terms $x_r^7$ is \emph{already} a reduced DRL Gr\"obner basis of dimension $D_I = 7^n$ at $O(n^3)$ preprocessing cost (zero F4/F5 cost).
+  \begin{itemize}
+  \item \emph{Theorem~F* (Compression Mode):} Invertible across all official $R_P = 1,\dots,22$ ($m=4$) and $R_P = 2,\dots,22$ ($m=3$). We introduce Deferred-Flush Sparse Wiedemann FGLM (remediating an undercounted unoptimized sweep bound in our earlier draft~\cite{bundleddata}) and prove the exact dense matvec upper bound $M_{\mathrm{matvec}}(n) \le \frac{n^3 + 43n^2 + 354n + 288}{2401}\cdot 7^n$ (matching measured C99 dense counts $2, 24, 252, 2456, 22806$ for $n=1,\dots,5$ identically). Including Horner eigenvector recovery and asymptotic Half-GCD Berlekamp--Massey, unconditional 256-bit Compression collisions ($m=3$) reach $R_P \le 16$ (18 rounds, $2^{122.38}$ Pollard-$\rho$ raw muls), $R_P \le 17$ (19 rounds, $2^{126.85}$ table birthday raw muls), and $R_P \le 18$ (20 rounds, $2^{125.79}$ hash-call equivalents). Fixed-target $x_A^*$ collisions ($m=4$, strictly classified as fixed-target rather than arbitrary-target preimage) reach $R_P \le 21$ (23 rounds raw) and $R_P \le 22$ (24 rounds full $R_P$, hash-equiv).
+  \item \emph{Theorem~G (Sponge Mode, Any Fixed $\IV$):} Verified full-rank across all 23 official $R_P = 0,\dots,22$ for both $m=3$ and $m=4$, with $O(1)$ univariate decoupling at $R_P=0$ and $\le 6n-5$ sweep termination. Varying the first message block generates $2^{256}$ independent capacity states, yielding 100\%-probability 2-block zero-preimages and collisions at $[0,0,0,0]$ up to $R_P \le 15$ (17 rounds, $2^{123.16}$ proven-worst raw) and $R_P \le 16$ (18 rounds, $2^{124.46}$ empirically calibrated raw; $R_P \le 17$--$18$ hash-equiv). Unconditional single-block $m=3$ Sponge collisions reach $R_P \le 11$--$13$ (13--15 rounds).
+  \end{itemize}
+
+\item \textbf{37 Cold-Verified Witnesses and Independent Dual-Verifier Package (Section~\ref{sec:witnesses}):}
+  We provide 37 verified witness JSON files spanning Grain LFSR, official \texttt{RC8} slicing, and Survey~\S 1.1 SHAKE128 constants, independently checked in an isolated \texttt{env -i} release package by both a zero-shared-code ISO~C99 verifier (\texttt{verify\_poseidon64\_c99.c}) and a frozen pure-Python reference verifier.
+\end{itemize}
+
+\begin{remark}[Scope Boundary and Full-Round Security]
+Full-round official Poseidon2-64 $(R_F=8, R_P=22)$ remains \textbf{unbroken}. Symmetric-$R_F \in \{4,6,8\}$ reaches rely on the structured resultant scaling hypothesis of Bak--Hostettler~\cite{eprint2026_1905}, and our high-$R_P$ $R_F=2$ FGLM attacks require $O(n \cdot 7^n)$ field elements of RAM (Section~\ref{sec:memory}), both of which we report explicitly alongside raw multiplication counts, hash-call equivalents, and ePrint~2025/1916-style memory-weighted proxies.
+\end{remark}
+
+\section{Preliminaries}
+\label{sec:prelim}
+
+\subsection{Poseidon2-64 Specification}
+\label{sec:spec}
+
+Let $p = 2^{64} - 2^{32} + 1$. Since $p - 1 = 2^{32}(2^{32} - 1)$ is divisible by $3$ and $5$, whereas $\gcd(7, p-1) = 1$, $S(x) = x^7 \bmod p$ is the minimal invertible odd-power S-box over $\Fp$, with $7^{-1} \bmod (p-1) = 10540996611094048183$.
+
+For state width $t = 8$ (two 4-word blocks $x = (x_A, x_B) \in \Fp^4 \times \Fp^4$) and $R = R_F + R_P$ rounds with even $R_F = 2 r_f$, the Poseidon2 permutation $P(x)$ operates as follows~\cite{poseidon2,horizenlabs}:
+\begin{enumerate}
+\item \textbf{Prepended External Layer:} $s^{(0)} \leftarrow M_E x$, where
+\begin{equation}
+\label{eq:ME}
+M_E = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \otimes M_4, \qquad
+M_4 = \begin{pmatrix}
+5 & 7 & 1 & 3 \\
+4 & 6 & 1 & 1 \\
+1 & 3 & 5 & 7 \\
+1 & 1 & 4 & 6
+\end{pmatrix},
+\end{equation}
+whose inverse is $M_E^{-1} = \frac{1}{3} \begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix} \otimes M_4^{-1}$.
+\item \textbf{First $r_f = R_F/2$ External Rounds ($r = 0, \dots, r_f-1$):}
+$u^{(r)} = s^{(r)} + c^{(r)}$, $z^{(r)}_i = (u^{(r)}_i)^7$, $s^{(r+1)} = M_E z^{(r)}$.
+\item \textbf{$R_P$ Partial Rounds ($r = r_f, \dots, r_f + R_P - 1$):}
+$u^{(r)}_0 = s^{(r)}_0 + c^{(r)}_0$, $z^{(r)}_0 = (u^{(r)}_0)^7$, $z^{(r)}_{i} = s^{(r)}_{i}$ for $i \ge 1$, and $s^{(r+1)} = M_I z^{(r)}$, where $M_I = \diag(\mu) + J_8$ ($\mu_i = \texttt{MAT\_DIAG8\_M\_1}[i] \bmod p$, all nonzero and distinct on lanes $1,\dots,7$, with full Krylov observability rank~8).
+\item \textbf{Final $r_f = R_F/2$ External Rounds ($r = r_f + R_P, \dots, R-1$):}
+$u^{(r)} = s^{(r)} + c^{(r)}$, $z^{(r)}_i = (u^{(r)}_i)^7$, $s^{(r+1)} = M_E z^{(r)}$, and $y = P(x) = s^{(R)} = (y_A, y_B)$.
+\end{enumerate}
+
+\noindent\textbf{Round Constants:} Official Poseidon2-64 specifies constants via an 80-bit Grain LFSR (\texttt{grain\_lfsr}) parameterized by $(t, R_F, R_P)$~\cite{horizenlabs}. We also test reduced-round slices of the official $(8,22)$ table \texttt{RC8} (\texttt{official\_slice}: first $r_f$ external, first $R_P$ partial, last $r_f$ external) and the Poseidon Survey~\S 1.1 parametrized SHAKE128 constants (\texttt{shake128}: \texttt{SHAKE128("Poseidon2|\allowbreak 18446744069414584321|\allowbreak 8|RF|RP|\allowbreak official|7|\allowbreak idx|r|k")[0:16] mod p})~\cite{survey2024}.
+
+\subsection{Hash Modes and Security Targets}
+\label{sec:modes}
+
+\begin{itemize}
+\item \textbf{Compression Mode:} For output length $\ell \in \{2, 4\}$ (matching 128-bit preimage and 256-bit collision resistance), $H_{\mathrm{comp}}(x) = \Trunc_{\ell}(P(x) + x) \in \Fp^{\ell}$ for $x \in \Fp^8$.
+\item \textbf{Sponge Mode:} For rate $r = 4$, capacity $c = 4$, fixed capacity vector $\IV \in \Fp^4$, and $L$-block message $(m^{(0)}, \dots, m^{(L-1)}) \in (\Fp^4)^L$, initialize $\sigma = (0^4, \IV)$, iterate $\sigma \leftarrow P(\sigma + (m^{(b)}, 0^4))$ for $b = 0, \dots, L-1$, and output $H_{\mathrm{sp}}(m; \IV) = \Trunc_{\ell}(\sigma)$.
+\end{itemize}
+
+\subsection{Complexity Metrics}
+\label{sec:metrics}
+
+Following Poseidon cryptanalysis conventions~\cite{survey2024,eprint2025_1916,eprint2026_1905}, we report complexity in both:
+\begin{enumerate}
+\item \textbf{Raw $\Fp$ multiplications} (\texttt{raw}), counting every $64\times 64 \bmod p$ multiplication without hiding matrix/constant factors;
+\item \textbf{Hash-call equivalents} (\texttt{heq}), normalizing raw field multiplications by the reduced-round Poseidon2-64 ($t=8$) compression multiplication count $H(R_F, R_P) = 32 R_F + 12 R_P$ per call (e.g., $280$ muls or $-8.13$~bits at $(2,18)$ and $328$ muls or $-8.36$~bits at $(2,22)$, versus $520$ muls or $-9.02$~bits for full $(8,22)$, when comparing against generic $2^{128}$ hash-call search).
+\end{enumerate}
+Unless explicitly labeled otherwise, all $2^{128}$ comparisons require raw multiplication cost $< 2^{128}$ first and list hash-call equivalents alongside.
+
+\section{Front-End Structural Collapses in Compression Mode}
+\label{sec:frontend}
+
+Let $x = (x_A, x_B)$ with $x_A, x_B \in \Fp^4$. After prepended $M_E$ and Round~0 constant addition,
+\begin{equation}
+\label{eq:u0}
+u^{(0)}_A = M_4(2 x_A + x_B) + c^{(0)}_A, \qquad
+u^{(0)}_B = M_4(x_A + 2 x_B) + c^{(0)}_B.
+\end{equation}
+Eliminating $x_B$ from~\eqref{eq:u0} immediately yields the fundamental \emph{dual-row feed-forward identity}:
+\begin{equation}
+\label{eq:dualrow}
+3 M_4 x_A = (2 u^{(0)}_A - u^{(0)}_B) - (2 c^{(0)}_A - c^{(0)}_B).
+\end{equation}
+
+\begin{theorem}[Zero-Degree Round-0 and Full Feed-Forward Elimination]
+\label{thm:thm1}
+Fix the top 4 input words to the instance constant
+\begin{equation}
+\label{eq:xAstar}
+x_A^* := \frac{1}{3} M_4^{-1}\bigl(c^{(0)}_B - 2 c^{(0)}_A\bigr) \in \Fp^4.
+\end{equation}
+Then:
+\begin{enumerate}
+\item Every feed-forward input term $x_0, x_1, x_2, x_3$ in $H_{\mathrm{comp}}(x_A^*, x_B) = \Trunc_{\ell}(y_A + x_A^*)$ is constant;
+\item Equation~\eqref{eq:dualrow} enforces $u^{(0)}_B = 2 u^{(0)}_A$ identically, whence $z^{(0)}_B = (u^{(0)}_B)^7 = 2^7 (u^{(0)}_A)^7 = 128\, z^{(0)}_A$;
+\item Setting $W := M_4 z^{(0)}_A \in \Fp^4$ yields the degree-1 Round-1 input state
+\begin{equation}
+\label{eq:s1_thm1}
+s^{(1)} = M_E \begin{pmatrix} z^{(0)}_A \\ 128\, z^{(0)}_A \end{pmatrix} = \begin{pmatrix} 130\, W \\ 257\, W \end{pmatrix},
+\end{equation}
+and every $W \in \Fp^4$ uniquely maps back to $x_B = M_4^{-1}(u^{(0)}_A - c^{(0)}_A) - 2 x_A^*$ via 7th roots $u^{(0)}_A = (M_4^{-1} W)^{1/7}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Substituting $x_A = x_A^*$ into~\eqref{eq:dualrow} cancels the right-hand constant and gives $2 u^{(0)}_A - u^{(0)}_B = 0$. Since $S(x) = x^7$ is multiplicative, $z^{(0)}_B = (2 u^{(0)}_A)^7 = 128 z^{(0)}_A$. Applying $M_E$ gives top half $M_4(2 z^{(0)}_A + 128 z^{(0)}_A) = 130 M_4 z^{(0)}_A = 130 W$ and bottom half $M_4(z^{(0)}_A + 256 z^{(0)}_A) = 257 W$. Invertibility of $M_4$ and $\gcd(7, p-1) = 1$ guarantee a bijection between $W \in \Fp^4$ and $x_B \in \Fp^4$.
+\end{proof}
+
+Whereas Theorem~\ref{thm:thm1} locks all 4 lanes of $u^{(0)}_B = 2 u^{(0)}_A$ (leaving 4 degrees of freedom, matching the CICO-4 dimension while skipping $M_E + \text{Round~0}$ + feed-forward), collision resistance over $y_A + x_A$ is invariant under any invertible linear transformation of the 4-word output, allowing fewer constraints and more free variables.
+
+\begin{theorem}[Dual-Row Feed-Forward Decoupling]
+\label{thm:thma}
+For $k \in \{0, 1, 2, 3\}$, define the output linear functional $\eta^{(k)} := 3 \cdot \mathrm{row}_k(M_4) \in \Fp^4$. For any $m \in \{1, 2, 3, 4\}$, imposing only the $m$ homogeneous linear constraints
+\begin{equation}
+\label{eq:Mm}
+u^{(0)}_{4+k} = 2 u^{(0)}_k \qquad (0 \le k < m)
+\end{equation}
+forces $\eta^{(k)} \cdot x_A = -(2 c^{(0)}_k - c^{(0)}_{4+k})$ to be constant for all $0 \le k < m$ while preserving an $(8 - m)$-dimensional affine linear manifold $\mathcal{M}_m \subset \Fp^8$ of Round-1 states $s^{(1)} = M_E (z^{(0)}_A, z^{(0)}_B)$ parametrized by free $7$-th power coordinates $z^{(0)}_0,\dots,z^{(0)}_3$ and $z^{(0)}_{4+m},\dots,z^{(0)}_7$ (with $z^{(0)}_{4+k} = 128 z^{(0)}_k$ for $0 \le k < m$).
+\end{theorem}
+
+\begin{proof}
+Taking the $k$-th coordinate of~\eqref{eq:dualrow} reads $\eta^{(k)} \cdot x_A = 3 (M_4 x_A)_k = (2 u^{(0)}_k - u^{(0)}_{4+k}) - (2 c^{(0)}_k - c^{(0)}_{4+k})$, which collapses to a constant when $u^{(0)}_{4+k} = 2 u^{(0)}_k$. Since the remaining $8 - m$ lanes of $u^{(0)}$ are independent free inputs, $z^{(0)}$ ranges freely over an $(8-m)$-dimensional affine subspace in $\Fp^8$, maps linearly into $s^{(1)} = M_E z^{(0)}$, and uniquely pulls back via $7$-th roots and $M_E^{-1}$ to $x \in \Fp^8$.
+\end{proof}
+
+Notice the concrete gain over CICO: $m = 1$ retains \textbf{7 free linear variables} in Round~1, allowing intersection with the 6-codimensional Krylov kernel $V_6 = \ker([e_0^T M_I^j]_{0 \le j < 6})$ to skip $1$ full $+ 6$ partial $= 7$ rounds at $R_F = 2$ with 1 free degree-7 variable (solving 12 rounds $R_F=2, R_P=10$ at exact degree $16807$ instead of $7^{12}$). Similarly, $m = 2$ retains \textbf{6 free linear variables}, intersecting $V_4$ to skip $1$ full $+ 4$ partial $= 5$ rounds with 2 free linear variables.
+
+\begin{theorem}[Cascaded Two-Full-Round Skip for $R_F \ge 4$]
+\label{thm:thmb}
+The $m$ defining linear constraints $z^{(0)}_{4+k} - 128 z^{(0)}_k = 0$ ($0 \le k < m$) of $\mathcal{M}_m$ translate into $q^{(k)} \cdot s^{(1)} = 0$, where $q^{(k)} = \mathrm{row}_{4+k}(M_E^{-1}) - 128 \cdot \mathrm{row}_k(M_E^{-1})$. Every normal vector $q^{(k)}$ exhibits the identical block ratio
+\begin{equation}
+\label{eq:blockratio}
+q^{(k)}_{4+i} = -\frac{130}{257}\, q^{(k)}_i \qquad \forall k \in \{0, \dots, m-1\},\; \forall i \in \{0, 1, 2, 3\}.
+\end{equation}
+Consequently, writing $u^{(1)} = s^{(1)} + c^{(1)}$ and choosing $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ with $\kappa_1 := 257 \cdot 130^{-1} \bmod p$ on $(4 - m)$ free pairs together with $m$ constant pairs solving the $m\times m$ linear system $q^{(k)} \cdot s^{(1)} = 0$ yields $z^{(1)}_{4+i} = \kappa_1^7 z^{(1)}_i$, skipping \textbf{both Round~0 and Round~1 at degree~0} while leaving $4 - m$ free linear variables (plus $m$ free 64-bit constant parameters).
+\end{theorem}
+
+\begin{proof}
+Using $M_E^{-1} = \frac{1}{3} \begin{pmatrix} 2 M_4^{-1} & -M_4^{-1} \\ -M_4^{-1} & 2 M_4^{-1} \end{pmatrix}$, let $r^{(k)} := \mathrm{row}_k(M_4^{-1})$. Then
+\[
+3 q^{(k)} = (-r^{(k)},\; 2 r^{(k)}) - 128\,(2 r^{(k)},\; -r^{(k)}) = (-257\, r^{(k)},\; 130\, r^{(k)}),
+\]
+proving~\eqref{eq:blockratio}. Substituting $s^{(1)}_{4+i} = u^{(1)}_{4+i} - c^{(1)}_{4+i}$ and $s^{(1)}_i = u^{(1)}_i - c^{(1)}_i$, on any pair with $u^{(1)}_{4+i} = \kappa_1 u^{(1)}_i$ the homogeneous combination $q^{(k)}_i u^{(1)}_i + q^{(k)}_{4+i} u^{(1)}_{4+i} = q^{(k)}_i (1 - \frac{130}{257} \frac{257}{130}) u^{(1)}_i = 0$ vanishes identically. Choosing $(4-m)$ free linear pairs $Y_0, \dots, Y_{3-m}$ (whose 7th powers $z^{(1)}$ remain linear parameters for $s^{(2)} = M_E z^{(1)}$) and solving the invertible $m\times m$ submatrix of $r^{(k)}$ on the remaining $m$ constant pairs fixes $u^{(1)}_i, u^{(1)}_{4+i}$ at degree~0 while leaving $m$ independent 64-bit constants (one constant per degree-0 pair).
+\end{proof}
+
+Specifically, for $m = 2$, Theorem~\ref{thm:thmb} preserves 2 free linear variables $(Y_0, Y_1)$ plus $2^{128}$ independent birthday seeds across Rounds~0--1, verified empirically by exact bivariate output degree $[1,1,\dots,1]$ after 2 full rounds and exact reduction of $(R_F=6, R_P=0)$ from $7^6 = 117649$ to degree $7^4 = 2401$~\cite{bundleddata}.
+
+\begin{theorem}[Aligned Krylov Basis: $7\times$ Sylvester Elimination Reduction]
+\label{thm:thmc}
+Let $\mathcal{L} = \mathrm{span}\{e_X, e_Y\}$ be a 2-dimensional linear manifold entering $R_P^{\mathrm{eff}} \ge 1$ unskipped partial rounds followed by $r_{f,1}$ unskipped final external rounds. Choosing $e_Y \in \ker(e_0^T M_I^L)$ to annihilate the next active partial-round S-box ensures that variable $Y$ enters non-linearly one round later than $X$, reducing the bivariate degrees in the final output equations to
+\begin{equation}
+\label{eq:degXY}
+\deg_X = 7^{R_P^{\mathrm{eff}} + r_{f,1}}, \qquad \deg_Y = \deg_X / 7 = 7^{R_P^{\mathrm{eff}} - 1 + r_{f,1}},
+\end{equation}
+and reducing the exact resultant degree to $D_I = 7^{2 R_F^{\mathrm{eff}} + R_P^{\mathrm{eff}}}$ (7$\times$ smaller than the naive B\'ezout product).
+\end{theorem}
+
+\begin{proof}
+Since $u^{(r_0)}_0$ depends only on $X$ along $e_X$ ($e_0^T M_I^L e_Y = 0$), $(u^{(r_0)}_0)^7$ depends only on $X$ (degree 7 in $X$, degree 0 in $Y$), while $Y$ appears linearly in the remaining $t-1$ lanes after round $r_0$, growing by a factor of 7 one round behind $X$ in every subsequent S-box layer.
+\end{proof}
+
+\begin{theorem}[Universal Antisymmetric Zero-Sum Collapse]
+\label{thm:thmd}
+For every Poseidon2 instance with $t = 4k$, odd $d$, and internal matrix $M_I = \diag(\mu) + J_t$, the antisymmetric subspace $W_- = \{(W, -W) : W \in \Fp^{t/2}\}$ is invariant under $M_E$ and $S(x)=x^d$ and satisfies $W_- \subset Z_0 = \{v \in \Fp^t : \sum_{i=0}^{t-1} v_i = 0\}$. Hence on $W_-$ the first internal transition satisfies $e_0^T M_I v = \mu_0 v_0 + \sum_i v_i = \mu_0 v_0$, collapsing two consecutive partial-round linearization constraints ($s^{(r)}_0 = 0$ and $e_0^T M_I s^{(r)} = 0$) into the single equation $W_0 = 0$.
+\end{theorem}
+
+\begin{proof}
+If $v = (W, -W) \in W_-$, then $\sum_i v_i = \sum_i W_i - \sum_i W_i = 0$, so $v \in Z_0$. Moreover $(I_2 + J_2) \otimes M_4$ maps $(W, -W)$ to $(M_4 W, -M_4 W) \in W_-$, and odd-power $S$ preserves sign. When $v_0 = 0$ and $\sum_i v_i = 0$, $(M_I v)_0 = (\mu_0 + 1) v_0 + \sum_{j\ge 1} v_j = \mu_0 v_0 + \sum_{j=0}^{t-1} v_j = 0$ automatically.
+\end{proof}
+
+\section{Back-End Goldilocks \texorpdfstring{$\lambda = -2^{55}$}{lambda = -2**55} Final-Round Collapse}
+\label{sec:backend}
+
+While Theorems~\ref{thm:thm1}--\ref{thm:thmb} exploit the feed-forward and prepended-$M_E$ structure of Compression Mode, Sponge Mode has no feed-forward and fixes $\IV \in \Fp^4$. We now show that the output side of $M_E$ suffers an unconditional algebraic collapse in Goldilocks that bypasses the final full round for \textbf{both Compression Mode and fixed-$\IV$ Sponge Mode}.
+
+\begin{theorem}[Goldilocks Final-Round Zero-Degree Collapse]
+\label{thm:thme}
+In the Goldilocks field $\Fp$ ($p = 2^{64} - 2^{32} + 1$), define
+\begin{equation}
+\label{eq:lambda}
+\lambda := -2^{55} \equiv p - 2^{55} = \texttt{0xff7fffff00000001} \pmod p.
+\end{equation}
+Then:
+\begin{enumerate}
+\item $\lambda^7 \equiv -2 \pmod p$ (the unique $7$-th root of $-2$ in $\Fp$).
+\item For $k \in \{0, 1, 2, 3\}$, let $\tilde{\eta}^{(k)} := \mathrm{row}_k(M_4^{-1}) \in \Fp^4$ act on the top output block $y_A = s^{(R)}_A$. Writing $u^{(R-1)}$ for the state before the final-round S-boxes,
+\begin{equation}
+\label{eq:backend_equiv}
+\tilde{\eta}^{(k)} \cdot y_A = \gamma_k
+\iff 2\,(u^{(R-1)}_k)^7 + (u^{(R-1)}_{4+k})^7 = \gamma_k.
+\end{equation}
+In particular, for any homogeneous target ($\gamma_k = 0$), \eqref{eq:backend_equiv} collapses from degree~$7$ to the \textbf{exact degree-1 linear equation}
+\begin{equation}
+\label{eq:backend_linear}
+u^{(R-1)}_{4+k} - \lambda\, u^{(R-1)}_k = 0.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+In $\Fp$, $2^{64} \equiv 2^{32} - 1 \pmod p$, hence $2^{96} = 2^{32}(2^{32} - 1) = 2^{64} - 2^{32} \equiv -1 \pmod p$. Squaring twice gives $2^{192} \equiv 1 \pmod p$ and $2^{384} \equiv 1 \pmod p$. Therefore,
+\[
+\lambda^7 = (-2^{55})^7 = -2^{385} = -2 \cdot 2^{384} \equiv -2 \pmod p.
+\]
+Uniqueness holds because $\gcd(7, p-1) = 1$. Next, $y_A = M_4(2 z^{(R-1)}_A + z^{(R-1)}_B)$, so applying $M_4^{-1}$ on the left gives $\tilde{\eta}^{(k)} \cdot y_A = (M_4^{-1} y_A)_k = 2 z^{(R-1)}_k + z^{(R-1)}_{4+k} = 2 (u^{(R-1)}_k)^7 + (u^{(R-1)}_{4+k})^7$. Setting $\gamma_k = 0$ yields $(u^{(R-1)}_{4+k})^7 = -2 (u^{(R-1)}_k)^7 = (\lambda u^{(R-1)}_k)^7$, and bijectivity of $x \mapsto x^7$ in $\Fp$ yields $u^{(R-1)}_{4+k} = \lambda u^{(R-1)}_k$.
+\end{proof}
+
+Because $\tilde{\eta}^{(k)}$ acts on $y_A$ independently of any feed-forward or $\IV$, Theorem~\ref{thm:thme} drops the total output polynomial degree by a factor of $7$ in Sponge Mode for \textbf{any fixed $\IV \in \Fp^4$}, gaining $+2$ partial rounds at $< 2^{128}$ across $R_F \in \{2,4,6,8\}$ under ePrint~2026/1905 scaling (including $R_F=8, R_P=0$ Sponge collisions at $2^{126.55}$), and combining with front-end linearization at $R_F = 2$ to produce zero-cost DRL Gr\"obner bases.
+
+\section{Zero-Cost Reduced DRL Gr\"obner Bases and Deferred-Flush Sparse Wiedemann FGLM}
+\label{sec:fglm}
+
+\subsection{Theorem F*: \texorpdfstring{$R_F = 2$}{RF = 2} Compression Mode (\texorpdfstring{$m \in \{3, 4\}$}{m in {3, 4}})}
+\label{sec:thmfstar}
+
+At $R_F = 2$ ($r_f = 1$), fixing $x_A = x_A^*$ via Theorem~\ref{thm:thm1} gives $s^{(1)} = (130 W, 257 W)$ for free $W \in \Fp^4$ ($z^{(0)}_A = M_4^{-1} W$). For $R_P \ge 1$ partial rounds ($r = 1, \dots, R_P$) with active S-box variables $s_q := u^{(1+q)}_0 = s^{(1+q)}_0 + c^{(1+q)}_0$ and $z_q := s_q^7$ ($q = 0, \dots, R_P - 1$), propagating linearly through $M_I$ expresses each $s_q$ as an affine linear form in $(W, z_0, \dots, z_{q-1})$ and $u^{(R-1)}$ as an affine linear form in $(W, z_0, \dots, z_{R_P-1})$. Imposing the $m \in \{3, 4\}$ linear back-end constraints from Theorem~\ref{thm:thme} on $H_{\mathrm{comp}}(x_A^*, x_B) = \Trunc_{\ell}(y_A + x_A^*)$,
+\[
+\tilde{\eta}^{(k)} \cdot (y_A + x_A^*) = \tilde{\eta}^{(k)} \cdot x_A^* \iff \tilde{\eta}^{(k)} \cdot y_A = 0 \iff u^{(R-1)}_{4+k} - \lambda u^{(R-1)}_k = 0 \qquad (0 \le k < m),
+\]
+yields two exact algebraic systems:
+\begin{itemize}
+\item For $m = 4$ ($R_P \ge 1$, $n = R_P$ variables $s_0, \dots, s_{R_P-1}$): eliminating the 4 variables $W_0,\dots,W_3$ from the $4 + R_P$ linear/7th-power relations gives $n = R_P$ equations fixing all 4 output words to $H_{\mathrm{comp}}(x_A^*, x_B) = x_A^*$.
+\item For $m = 3$ ($R_P \ge 2$, $n = R_P - 1$ variables $s_1, \dots, s_{R_P-1}$, re-indexed $s_0,\dots,s_{n-1}$ below): we fix the first partial S-box input $s_0 = \alpha_0 \in \Fp$ ($2^{64}$ independent seeds, fixing $z_0 = \alpha_0^7$). Eliminating the 3 remaining free $W$-coordinates alongside $s_0 = \alpha_0$ leaves $n = R_P - 1$ equations constraining 3 linearly independent coordinates of $H_{\mathrm{comp}}(x_A^*, x_B)$, leaving only the 4th coordinate $\tilde{\eta}^{(3)} \cdot H_{\mathrm{comp}}$ to collide across $2^{32}$ seeds $\alpha_0$ via Pollard-$\rho$.
+\end{itemize}
+
+\begin{theorem}[Theorem~F*: Zero-Cost Reduced DRL Gr\"obner Basis and Deferred-Flush Wiedemann Bound]
+\label{thm:thmfstar}
+Let Poseidon2-64 run with $R_F = 2$ and $R_P$ partial rounds in Compression Mode:
+\begin{enumerate}
+\item For $m = 4$ ($1 \le R_P \le 22$, $n = R_P$) and for $m = 3$ ($2 \le R_P \le 22$, $n = R_P - 1$), the $(m + n)\times(m + n)$ leading $7$-th power system in $(W, z)$ is invertible (verified explicitly for all official $R_P \le 22$~\cite{bundleddata}), yielding an affine linear representation
+\begin{equation}
+\label{eq:gr_fstar}
+g_r(s_0, \dots, s_{n-1}) := s_r^7 - \Bigl(c_r + \sum_{j=0}^{n-1} M_{r,j}\, s_j\Bigr) = 0 \qquad (r = 0, \dots, n - 1).
+\end{equation}
+\item Because the leading monomials $\LT(g_r) = s_r^7$ under DRL are pairwise coprime, $\{g_0, \dots, g_{n-1}\}$ is \textbf{already a reduced DRL Gr\"obner basis} (by Buchberger's First Criterion~\cite{fglm1993}) with exact quotient dimension $D_I = \dim_{\Fp}\Fp[s]/I = 7^n$, obtained in $O(n^3)$ time (zero F4/F5 cost).
+\item Under \textbf{Deferred-Flush Sparse Wiedemann FGLM}~\cite{wiedemann1986}, each matrix-vector multiplication $v \mapsto T_{s_{\mathrm{idx}}} v$ on the monomial basis $\{s^e : 0 \le e_j < 7\}$ defers all constant, diagonal, and non-overflowing terms ($e_j < 6$) into an accumulator \texttt{acc[n][7\textasciicircum{}(n-1)]}, propagates only overflowing transitions ($e_j = 6, j \ne r$) in the sweep loop, and flushes \texttt{acc} once at termination. For every $n \ge 1$, the exact dense matvec multiplication count satisfies
+\begin{equation}
+\label{eq:fstar_bound}
+M_{\mathrm{matvec}}(n) \le \frac{n^3 + 43 n^2 + 354 n + 288}{2401} \cdot 7^n,
+\end{equation}
+so adding $7^n$ dot-product multiplications yields total per-step Wiedemann cost
+\begin{equation}
+\label{eq:copt_fstar}
+C_{\mathrm{opt}}(n) \le \left(1 + \frac{n^3 + 43 n^2 + 354 n + 288}{2401}\right) \cdot 7^n.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Parts~(1) and~(2) follow from Gaussian elimination ($O(n^3)$ operations) on the verified invertible leading system and Buchberger's First Criterion since $\gcd(s_r^7, s_j^7) = 1$ for $r \ne j$.
+
+For Part~(3), fix the multiplication variable $s_0$ (by symmetry, the same bound holds for any variable index) and partition monomials $s^e$ into $S = 7^{n-1}$ base-7 indices outside $\{r\}$:
+\begin{itemize}
+\item \emph{Exact Final Flush Cost:} Slice \texttt{acc[0]} (populated at Step~0) contains at most $S = 7^{n-1}$ entries, each contributing $1$ ($c_0$) $+ 1$ ($M_{0,0}$) $+ \frac{6}{7}(n-1)$ ($j \ge 1$ with $e_j < 6$) $= \frac{6n + 8}{7}$ muls on average over all digits, totaling $\frac{42n + 56}{343}\cdot 7^n = \frac{294n + 392}{2401}\cdot 7^n$. Each of the $n - 1$ slices \texttt{acc[r]} ($r \ge 1$) can only receive overflow transitions with $e_0 = 0$ (since Step~0 sets $e_0 \leftarrow 6 \to 0$ and subsequent overflows never write to $e_0$), giving at most $7^{n-2}$ entries per slice; each entry contributes $1$ ($c_r$) $+ 1$ ($M_{r,r}$) $+ 1$ ($j=0$) $+ \frac{6}{7}(n-2)$ ($j \notin \{0,r\}, e_j < 6$) $= \frac{6n + 9}{7}$ muls on average, totaling $\frac{(n-1)(6n+9)}{343}\cdot 7^n = \frac{42n^2 + 21n - 63}{2401}\cdot 7^n$. Summing yields the exact dense flush total $\frac{42n^2 + 315n + 329}{2401}\cdot 7^n$ (matching $2, 23, 236, 2261, 20678$ identically for $n=1,\dots,5$).
+\item \emph{Proven Overflow Sweep Bound:} Sweep~1 expands \texttt{cur\_ov[0]}, doing $\le (n-1) 7^{n-2} = \frac{49n - 49}{2401}\cdot 7^n$ muls. Any entry $(r, \mathrm{idx}_s)$ ($r \ge 1$) visited in sweep $t \ge 2$ followed a path $0 \to r_1 \to \dots \to r_{t-1} = r$ of distinct reduced variables, forcing $\{r_1, \dots, r_{t-2}\}$ to lie among the $z$ zero digits of $\mathrm{idx}_s$ outside $\{0, r\}$. Thus $(r, \mathrm{idx}_s)$ is expanded in at most $z + 1$ sweeps, performing $k$ muls per visit where $k$ is its count of digits equal to~$6$. Since no digit can simultaneously be $0$ and $6$, $\mathbb{E}[z k] = \frac{(n-2)(n-3)}{49}$ and $\mathbb{E}[k] = \frac{n-2}{7}$ over uniform $\mathrm{idx}_s \in \{0,\dots,6\}^{n-2}$, giving $\mathbb{E}[(z+1)k] = \frac{(n-2)(n+4)}{49}$. Across $n-1$ slices of $7^{n-2}$ entries, sweeps $2\dots n$ perform at most $(n-1) 7^{n-2} \cdot \frac{(n-2)(n+4)}{49} = \frac{n^3 + n^2 - 10n + 8}{2401}\cdot 7^n$ muls. Adding Sweep~1 gives $\le \frac{n^3 + n^2 + 39n - 41}{2401}\cdot 7^n$.
+\end{itemize}
+Adding the exact flush total and the overflow sweep bound yields~\eqref{eq:fstar_bound} and~\eqref{eq:copt_fstar}.
+\end{proof}
+
+\begin{remark}[Remediation of Earlier Sweep Over-Flushing, Recovery Cost, and Fixed-$x_A^*$ Scope]
+\label{rem:fstar_caveats}
+(1) An unoptimized sweep loop that re-flushes non-overflowing terms on every sweep visit incurs $O(n^3 / 343)\cdot 7^n$ muls and already violated a naive $(n^2/7) D_I$ estimate at $n = 1$ ($2 > 1.0$) and per-step dot-product bounds at $n=1,2,3$ ($9>1, 73>28, 603>441$). Table~\ref{tab:fstar_muls} confirms that Deferred-Flush Sparse Wiedemann matches~\eqref{eq:fstar_bound} identically across $n = 1,\dots,5$.
+(2) Full Sparse Wiedemann FGLM uses $2 D_I$ Krylov matvecs ($2 C_{\mathrm{opt}} 7^n$ muls) plus Horner eigenvector recovery ($+0.632\, C_{\mathrm{opt}} 7^n$ expected for $m=3$ taking one canonical root when a seed has $\ge 1$ root; $+0.896\, C_{\mathrm{opt}} 7^n$ for $m=4$ recovering all roots when $\ge 2$ exist, matching $1 - e^{-1} \approx 63.2\%$ and $1 - 2e^{-1} \approx 26.4\%$ Poisson(1) statistics), plus $\tilde{O}(D_I)$ Half-GCD Berlekamp--Massey and Cantor--Zassenhaus univariate root-finding ($\ll D_I^2$ asymptotically; our concrete C99 reference benchmark in \texttt{r03/wiedemann\_r03.c} uses quadratic BM for $D_I \le 16807$).
+(3) \textbf{Strict classification of $m=4$:} Because $x_A^*$ is a fixed constant determined by the round constants rather than an arbitrary target $T$, Theorem~F* with $m=4$ gives \emph{fixed-target} $x_A^*$ preimages (63.2\% per random instance, expected $\times 1.582$) and 26.4\%-per-instance fixed-target collisions (expected $\times 3.784$), whereas $m = 3$ with $2^{32}$ Pollard-$\rho$ iterations~\cite{vow1999} over seeds $\alpha_0$ yields \textbf{100\%-probability unconditional 256-bit collisions} on every instance.
+\end{remark}
+
+\begin{table}[t]
+\centering
+\caption{Measured ISO-C99 field multiplication counts vs.\ Theorem~F* proven bound~\eqref{eq:fstar_bound} for Deferred-Flush Sparse Wiedemann ($n = 1,\dots,5$). Dense full minimal polynomial computation in C99 runs in 21.71\,s on 1 CPU core at $n=5$ ($D_I = 16807$).}
+\label{tab:fstar_muls}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$n$ & $D_I = 7^n$ & Unopt. & \textbf{Deferred} & \textbf{Bound~\eqref{eq:fstar_bound}} & Minpoly Muls & $2 C_{\mathrm{opt}} D_I$ & Time \\
+\midrule
+1 & 7 & 2 & \textbf{2} & 2.00 & 26 & 126 & 0.0000\,s \\
+2 & 49 & 24 & \textbf{24} & 24.00 & 4,142 & 7,154 & 0.0002\,s \\
+3 & 343 & 260 & \textbf{252} & 252.00 & 370,280 & 408,170 & 0.0057\,s \\
+4 & 2,401 & 2,660 & \textbf{2,456} & 2,456.00 & 22,904,254 & 23,323,314 & 0.3380\,s \\
+5 & 16,807 & 26,166 & \textbf{22,806} & 22,806.00 & 1,327,235,666 & 1,331,551,382 & 21.7141\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Theorem G: \texorpdfstring{$R_F = 2$}{RF = 2} Sponge Mode for Any Fixed IV}
+\label{sec:thmg}
+
+Consider Poseidon2-64 in Sponge Mode ($r = 4, c = 4$, \textbf{arbitrary fixed $\IV \in \Fp^4$}) at $R_F = 2$ and any $R_P \ge 0$. For single-block input $x = (m, \IV)$, introduce rotated variables $v := M_4 m \in \Fp^4$ ($m = M_4^{-1} v$) and constant vector $w := M_4 \IV \in \Fp^4$. After prepended $M_E$ and Round~0 S-boxes, letting $V_i := v_i^7$,
+\begin{equation}
+\label{eq:sponge_z0}
+z^{(0)}_i = (2 v_i + w_i + c^{(0)}_i)^7 = 128 V_i + P^{(A)}_i(v_i), \qquad
+z^{(0)}_{4+i} = (v_i + 2 w_i + c^{(0)}_{4+i})^7 = V_i + P^{(B)}_i(v_i),
+\end{equation}
+where $\deg P^{(A)}_i, \deg P^{(B)}_i \le 6$ absorb all $\IV$-dependent shifts into lower-degree univariate terms. Applying Round~0's $M_E$ gives
+\begin{equation}
+\label{eq:sponge_s1}
+s^{(1)} = M_E z^{(0)} = \begin{pmatrix} 257 M_4 V \\ 130 M_4 V \end{pmatrix} + \text{lower-degree terms in } v,
+\end{equation}
+whose leading 7th-power coefficients are \textbf{completely independent of $\IV$}. Combining the $R_P$ internal S-box equations ($s_q^7 = z_q$ propagated through $M_I$) with the $m \in \{3, 4\}$ homogeneous back-end linear equations from Theorem~\ref{thm:thme} ($u^{(R-1)}_{4+k} - \lambda u^{(R-1)}_k = 0$, matching $M_4^{-1} y_A = 0$ on the top block) gives an $(m + R_P) \times (m + R_P)$ leading system $\tilde{\Gamma}_m [V;\, Z] = \mathrm{RHS}_{\deg \le 6}(v, s)$ (where for $m = 3$ we fix one rate coordinate $v_0 = \alpha_0$, leaving $n = 3 + R_P$ active variables $(v_1, v_2, v_3, s_0, \dots, s_{R_P-1})$ and $2^{64}$ birthday seeds $\alpha_0$).
+
+\begin{theorem}[Theorem~G: Sponge Mode Zero-Cost Reduced DRL Gr\"obner Basis]
+\label{thm:thmg}
+For Poseidon2-64 in Sponge Mode with $R_F = 2$ and \textbf{any fixed $\IV \in \Fp^4$}:
+\begin{enumerate}
+\item \textbf{Exact Full Rank Across All Official $R_P$:} $\rank(\tilde{\Gamma}_4) = 4 + R_P$ ($n = 4 + R_P$) and $\rank(\tilde{\Gamma}_3) = 3 + R_P$ ($n = 3 + R_P$) for \textbf{all 23 official partial-round counts $R_P \in \{0, 1, \dots, 22\}$} (verified computationally across the entire $R_P = 0..22$ table in~\cite{bundleddata}). Inverting $\tilde{\Gamma}_m$ produces the system ($x = (v_{\mathrm{free}}, s)$)
+\begin{equation}
+\label{eq:gr_thmg}
+g_a(x) := x_a^7 - \Bigl(c_a + \sum_{j=0}^{m_{\mathrm{free}}-1} \sum_{e=1}^6 A_{a,j,e}\, v_j^e + \sum_{q=0}^{R_P-1} B_{a,q}\, s_q\Bigr) = 0 \qquad (0 \le a < n),
+\end{equation}
+where every right-hand term has total degree $\le 6 < 7$. Hence $\LT(g_a) = x_a^7$ are pairwise coprime, so $\{g_0,\dots,g_{n-1}\}$ is already a reduced DRL Gr\"obner basis of dimension $D_I = 7^n$ at $O(n^3)$ preprocessing cost.
+\item \textbf{Exact $O(1)$ Decoupling at $R_P = 0$:} Define the pre-S-box output-difference vector $E := u^{(1)}_B - \lambda u^{(1)}_A \in \Fp^4$. At $R_P = 0$, $M_4^{-1}$ cancels $M_4$ in~\eqref{eq:sponge_s1}, expressing $(M_4^{-1} E)_k$ purely in $v_k$ and decoupling $m = 4$ ($E = 0$) into 4 independent univariate degree-7 equations ($O(1)$ cost, $\approx 20{,}000$ muls). Fixing $E_0 = E_1 = E_2 = 0$ and setting $E_3 := u^{(1)}_7 - \lambda u^{(1)}_3 = \delta_3 \in \Fp$ ($2^{64}$ pre-S-box seeds, so $M_4^{-1} E = \delta_3\,\mathrm{col}_3(M_4^{-1})$) likewise decouples $m = 3$ into 4 univariate degree-7 equations while zeroing 3 output coordinates ($\tilde{\eta}^{(k)} \cdot y_A = 0$ for $k < 3$).
+\item \textbf{100\%-Probability 2-Block Zero-Preimage and Collision ($m = 4$, Any Fixed $\IV$):} Varying a 1st message block $m_1 \in \Fp^4$ generates $2^{256}$ independent intermediate capacity states $\IV_{\mathrm{eff}} = \Trunc_{4}(P(m_1 \parallel \IV)[4:8])$. Solving the single-block $m = 4$ system for zero output $[0,0,0,0]$ in the 2nd block succeeds with probability $\approx 63.2\%$ per $m_1$ (expected $1.582$ solves for a 100\%-probability 2-block zero-preimage, and expected $3.784$ solves for two distinct colliding 2-block messages hashing to $[0,0,0,0]$) on \textbf{any} fixed instance and \textbf{any} fixed $\IV$.
+\item \textbf{Proven Deferred-Flush Sweep Termination:} Every overflow transition in \texttt{drl\_matvec\_\allowbreak deferred\_g} replaces $x_a^{7+k}$ ($k \ge 0$) with degree-$\le 6$ terms, decreasing total degree by at least $1$. Initializing at max total degree $6n + 1$ guarantees termination in $\le 6n - 5$ iterations ($\le 6n - 6$ overflowing sweeps).
+\end{enumerate}
+\end{theorem}
+
+\noindent\textbf{Empirical Calibration and Runtime Disclosure:} Directly benchmarking \texttt{drl\_matvec\_\allowbreak deferred\_g} in ISO~C99 (\texttt{empirical\_complexity\_r03.json}~\cite{bundleddata}) confirmed bit-exact agreement with naive pure-Python polynomial normal-form reduction and tight sweep counts within the $6n-5$ bound:
+\begin{itemize}
+\item $(m=3, R_P=1, n=4, D_I=2401)$: $78{,}596$ muls ($32.73\, D_I$ vs.\ $1{,}036{,}595$ worst-case bound; 19 sweeps $= 6n-5$; full minimal polynomial $385{,}576{,}654$ muls solved in $12.31$\,s on 1 core).
+\item $(m=3, R_P=2, n=5, D_I=16807)$: $604{,}611$ muls ($35.97\, D_I$ vs.\ $10{,}349{,}682$ bound; 20 sweeps $< 25$; $0.018$\,s/matvec $\implies \approx 605$\,s single-core minpoly).
+\item $(m=4, R_P=1, n=5, D_I=16807)$: $1{,}242{,}346$ muls ($73.92\, D_I$ vs.\ $16{,}983{,}302$ bound; 25 sweeps $= 6n-5$; $0.0339$\,s/matvec $\implies \approx 1{,}140$\,s single-core minpoly).
+\end{itemize}
+Because the two $D_I = 16807$ Sponge instances exceed our 85-second single-core execution slice budget, concrete Theorem~G witnesses stop at $R_P = 0$ (1-block zero-preimage and 2-block zero-collision) and $R_P = 1$ ($D_I = 2401$), and Table~\ref{tab:summary} explicitly separates \emph{proven worst-case} bounds from \emph{empirically calibrated sparse-occupancy} bounds.
+
+\section{Cold-Verified Goldilocks Attack Witnesses (37/37 PASS)}
+\label{sec:witnesses}
+
+We provide \textbf{37 concrete witness files} in \texttt{witnesses/} (30 Compression + 7 Sponge) across Grain LFSR (\texttt{grain\_lfsr}, 27 witnesses), official \texttt{RC8} slicing (\texttt{official\_slice}, 7 witnesses), and Survey~\S 1.1 \texttt{shake128} (3 witnesses). Table~\ref{tab:witnesses} summarizes all 37 witnesses across every category. Every single file is cold-verified identically by both our standalone ISO~C99 verifier (\texttt{verify\_poseidon64\_c99.c}, zero shared code, built-in Keccak-f[1600]/SHAKE128 and Grain LFSR, compiled with \texttt{-std=c99 -O2 -Wall -Wextra -Werror -pedantic}) and our frozen pure-Python reference verifier.
+
+\begin{table}[t]
+\centering
+\caption{Complete catalog of all 37 cold-verified Poseidon2-64 witnesses (30 Compression + 7 Sponge). Here $D_I$ denotes the multivariate/bivariate ideal degree and $D_1$ denotes the 1-hyperplane univariate degree. Full manifest resides in \texttt{witnesses/manifest.json}.}
+\label{tab:witnesses}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lp{3.9cm}lp{3.0cm}rp{3.7cm}@{}}
+\toprule
+Mode & Target Property & Rounds & \texttt{rc\_mode} & Count & Representative Prefix / Deg. \\
+\midrule
+Comp.\ & \textbf{FULL 256-bit Preimage (\texttt{x\_A*})} & $R_F=2, R_P=5$ (\textbf{7r}) & \texttt{official\_slice}, \texttt{shake128 i=1} & 2 & $D_I=16807$ (\texttt{r03/witness\_rf2\_rp5\_*}) \\
+Comp.\ & FULL 256-bit Preimage (\texttt{x\_A*}) & $R_F=2, R_P=2..4$ (4--6r) & \texttt{grain\_lfsr}, \texttt{official\_slice} & 4 & $D_I=49..2401$ (\texttt{r02/witness\_rf2\_rp*}) \\
+Comp.\ & \textbf{FULL 256-bit Collision (\texttt{x\_A*})} & $R_F=2, R_P=4$ (\textbf{6r}) & \texttt{official\_slice}, \texttt{shake128 i=1} & 2 & $D_I=2401$ (\texttt{r02/witness\_rf2\_rp4\_*}) \\
+Comp.\ & FULL 256-bit Collision (\texttt{x\_A*}) & $R_F=2, R_P=2,3$ (4--5r) & \texttt{official\_slice}, \texttt{shake128 i=0} & 3 & $D_I=49, 343$ (\texttt{r02/witness\_rf2\_rp*}) \\
+Comp.\ & \textbf{192-bit 3-Hyp Collision ($m=3$)} & $R_F=2, R_P=6$ (\textbf{8r}) & \texttt{grain\_lfsr} & 1 & $D_I=16807$ (\texttt{r03/witness\_rf2\_rp6\_*}) \\
+Comp.\ & 192-bit 3-Hyp Collision ($m=3$) & $R_F=2, R_P=2..5$ (4--7r) & \texttt{grain\_lfsr} & 4 & $D_I=7..2401$ (\texttt{r02/witness\_rf2\_rp*}) \\
+Comp.\ & Official 128-bit Preimage/Collision & $R_F=2, R_P=2,3$ (4--5r) & \texttt{grain\_lfsr} & 4 & $D_I=49, 343$ (\texttt{r01/witness\_rf2\_rp*}) \\
+Comp.\ & 128-bit 2-Hyp & $R_F=2, R_P=4,5$ (6--7r) & \texttt{grain\_lfsr} & 2 & $D_I=49, 343$ (\texttt{r01/witness\_rf2\_rp*}) \\
+Comp.\ & \textbf{Symmetric 128-bit 2-Hyp} & $R_F=4, R_P=0$ (4r) & \texttt{grain\_lfsr} & 1 & Exact $D_I=2401$ (\texttt{r02/witness\_rf4\_rp0\_*}) \\
+Comp.\ & \textbf{64-bit 1-Hyp ($R_F=2$ / $R_F=4$)} & $R_P=8..10$ (\textbf{12r}) / $R_P=2..5$ (\textbf{9r}) & \texttt{grain\_lfsr} & 7 & Up to $D_1=16807$ (\texttt{r01/r02}) \\
+Sponge & \textbf{FULL 256-bit Zero-Preimage ($\IV=0$)} & $R_F=2, R_P=0$ (2r, 1-blk) & \texttt{grain\_lfsr} & 1 & $O(1)$ dec.\ (\texttt{r03/witness\_sponge\_*}) \\
+Sponge & \textbf{FULL 256-bit Zero-Collision ($\IV=0$)} & $R_F=2, R_P=0$ (2r, 2-blk) & \texttt{grain\_lfsr} & 1 & $O(1)$ dec.\ (\texttt{r03/witness\_sponge\_*}) \\
+Sponge & \textbf{192-bit 3-Hyp ($\IV=0, m=3$)} & $R_F=2, R_P=1$ (\textbf{3r}) & \texttt{grain\_lfsr} & 1 & $D_I=2401$ (\texttt{r03/witness\_sponge\_*}) \\
+Sponge & 128-bit 2-Hyp ($\IV=0$) & $R_F=2, R_P=0,1$ (2--3r) & \texttt{grain\_lfsr} & 2 & $D_I=49, 343$ (\texttt{r02/witness\_sponge\_*}) \\
+Sponge & Symmetric 64-bit 1-Hyp ($\IV=0$) & $R_F=4, R_P=0,1$ (4--5r) & \texttt{grain\_lfsr} & 2 & $D_1=343, 2401$ (\texttt{r02/witness\_sponge\_*}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\emph{Empirical Poisson(1) Root Tally:} Scanning $m=4$ Compression at $R_F=2, R_P=5$ across 7 instances (\texttt{grain\_lfsr}, \texttt{official\_slice}, and \texttt{shake128} $i=0..4$) yielded $\ge 1$ root on 4/7 instances (consistent with $1 - e^{-1} = 63.2\%$; two concrete witnesses recovered for \texttt{official\_slice} and \texttt{shake128 i=1}) and $\ge 2$ roots on 0/7 instances ($(1 - 0.264)^7 \approx 11.7\%$).
+
+\section{Unified Complexity Comparison, Memory Analysis, and Positioning}
+\label{sec:comparison}
+
+\subsection{Unified \texorpdfstring{$< 2^{128}$}{< 2**128} Attack Reach}
+\label{sec:reach}
+
+Table~\ref{tab:summary} compiles our complete $< 2^{128}$ reach across Compression Mode and fixed-$\IV$ Sponge Mode compared against the ePrint~2026/1905 CICO-2 baseline (\texttt{complexity\_r03.json} and \texttt{complexity\_comparison.json}).
+
+\begin{table}[t]
+\centering
+\caption{Reduced-round Poseidon2-64 attack reach strictly below $2^{128}$ operations ($t=8, d=7$, official $(R_F,R_P)=(8,22)$). \texttt{raw} = raw $\Fp$ multiplications; \texttt{heq} = hash-call equivalents normalized by reduced-round cost $32 R_F + 12 R_P$ muls/call. Symmetric $R_F \ge 4$ uses ePrint~2026/1905 bivariate resultant scaling ($\omega=2.807$ / $2.373$).}
+\label{tab:summary}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{2.9cm}cp{2.1cm}p{4.3cm}p{4.6cm}@{}}
+\toprule
+Mode \& Property ($< 2^{128}$) & $R_F$ & 2026 CICO-2 & \textbf{Our Best Reach (r01--r03)} & Assumption / Model ($\log_2$ cost) \\
+\midrule
+Comp.\ 256-bit Col.\ ($m=3$) & 2 & $R_P \le 8$ (10r) & \textbf{$R_P \le 16$ (18r) / 17 (19r) / 18 (20r)} & \textbf{Thm F* UNCONDITIONAL} ($\rho$-raw 122.38, tbl 126.85, heq 125.79) \\
+Comp.\ Fixed-$x_A^*$ ($m=4$) & 2 & $R_P \le 8$ (10r) & \textbf{$R_P \le 21$ (23r raw) / 22 (24r heq)} & \textbf{Thm F* fixed-$x_A^*$ ONLY} (26.4\% col raw 125.36, heq 122.75) \\
+Sponge 256-bit Col.\ ($m=3$) & 2 & $R_P \le 8$ (10r) & \textbf{$R_P \le 11$ (13r worst) / 12 (14r) / 13 (15r heq)} & \textbf{Thm G UNCOND.} (worst 125.34, emp.\ raw 127.14, emp.\ heq 125.10) \\
+Sponge 2-Blk Col.\ at \texttt{0} ($m=4$) & 2 & $R_P \le 8$ (10r) & \textbf{$R_P \le 15$ (17r worst) / 16 (18r) / 17--18 (heq)} & \textbf{Thm G 100\% prob} (worst 123.16, emp.\ raw 124.46, emp.\ heq 127.76) \\
+Comp.\ 256-bit Collision & 4 & $R_P \le 5$ (9r) & \textbf{$R_P \le 8$ (12r, $\omega=2.807$) / 9 (13r, $\omega=2.373$)} & Thm B + Krylov (2026/1905 heuristic, 124.10 / 127.12) \\
+Sponge 256-bit Collision & 4 & $R_P \le 5$ (9r) & \textbf{$R_P \le 6$ (10r, $\omega=2.807$) / 7 (11r, $\omega=2.373$)} & Thm E (2026/1905 heuristic, 124.10 / 127.12) \\
+Comp.\ 256-bit Collision & 6 & $R_P \le 1$ (7r) / 2 (8r) & \textbf{$R_P \le 5$ (11r)} & Thm B (2026/1905 heuristic, 127.14) \\
+Sponge 256-bit Collision & 6 & $R_P \le 1$ (7r) / 2 (8r) & \textbf{$R_P \le 3$ (9r)} & Thm E (2026/1905 heuristic, 125.33) \\
+Comp.\ 256-bit Collision & \textbf{8} & None & \textbf{$R_P \le 1$ (9r, $\omega=2.807$) / 2 (10r, $\omega=2.373$)} & Thm B (2026/1905 heuristic, 123.53 / 126.89) \\
+Sponge 256-bit Collision & \textbf{8} & None & \textbf{$R_P = 0$ (8 full rounds, 126.55)} & Thm E (2026/1905 heuristic) \\
+Comp.\ 128-bit Preimage & \textbf{8} & $R_P \le 12$ (20r) & \textbf{$R_P \le 13$ (21r) / 14 (22/30r)} & Thm 1 (2026/1905 heuristic, 124.43 / 125.31) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Memory Footprint and ePrint 2025/1916 Memory-Weighted Caveats}
+\label{sec:memory}
+
+Using Pollard-$\rho$ cycle-finding keeps the outer $2^{32}$ birthday collision state in $O(1)$ memory because each deterministic seed maps to a canonical minimal algebraic root. However, each inner Deferred-Flush Sparse Wiedemann execution stores accumulator vectors proportional to $O(n \cdot 7^n)$ Goldilocks words in Theorem~F* and $O((6m + R_P)\cdot 7^{n-1})$ words in Theorem~G:
+\begin{itemize}
+\item For Theorem~F* $m = 3$ at $R_P = 16$ ($n=15$, $D_I = 7^{15} \approx 2^{42.11}$), working vectors require $\approx 394.8$\,TiB ($\approx 2867.1$\,TiB at $R_P=17$; $20794.9$\,TiB at $R_P=18$). For $m=4$ at $R_P=21$ ($n=21$, $D_I = 7^{21} \approx 2^{58.95}$), working RAM exceeds $5.68 \times 10^7$\,TiB.
+\item For Theorem~G $m = 3$ at $R_P = 11$ ($n=14$, $D_I = 7^{14} \approx 2^{39.30}$), working RAM is $\approx 86.0$\,TiB ($\approx 616.8$\,TiB at $R_P=12$).
+\item Under a conservative ePrint~2025/1916-style RAM-weighted cost proxy ($\mathrm{muls} \cdot D_I^{1/3}$), Theorem~F* $m = 3$ stays $< 2^{128}$ up through $R_P = 14$ (16 rounds, $\log_2 = 122.99$), vs.\ $129.71$ at $R_P=15$ and $136.42$ at $R_P=16$.
+\end{itemize}
+All memory bounds are explicitly separated in Table~\ref{tab:summary} and \texttt{data/complexity\_r03.json}.
+
+\subsection{Positioning vs. Prior Cryptanalysis and Countermeasures}
+\label{sec:related}
+
+Compared to the Nov~2024 Poseidon Survey~\cite{survey2024} and Bak--Hostettler~\cite{eprint2026_1905}, our attacks strictly improve reduced-round collision and preimage reach across all $R_F \in \{2,4,6,8\}$ in both modes while removing the F4/F5 Gr\"obner-basis assumption entirely for $R_F = 2$. Compared to Merz--Rodr\'iguez~Garc\'ia (\emph{Skipping Class}, ePrint~2026/306)~\cite{eprint2026_306}, which introduced mode-specific algebraic modeling in weak-matrix / wide-state designs, our results apply directly to \textbf{official Poseidon2-64} ($t=8$, Goldilocks, non-weak $M_I$) without weak-matrix assumptions: specifically, our dual-row feed-forward collapse bypasses 2 initial external rounds past prepended $M_E$, our closed-form $\lambda = -2^{55}$ identity bypasses the final full round in arbitrary-IV Sponge Mode as well as Compression Mode, and our zero-cost reduced DRL basis yields concrete verified witnesses through 12 rounds.
+
+\textbf{Mitigations:} Both Theorem~\ref{thm:thma}/\ref{thm:thmb} and Theorem~\ref{thm:thme} exploit the exact tensor structure $M_E = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \otimes M_4$. Replacing $M_E$ with a full $8 \times 8$ Cauchy/MDS matrix over $\Fp$ (or breaking the uniform $2:1$ / $1:2$ inter-block weights across lanes $0\dots 3$ and $4\dots 7$) destroys simultaneously the 2-lane feed-forward relation~\eqref{eq:dualrow}, the uniform block ratio~\eqref{eq:blockratio}, and the uniform 7th-root ratio $\lambda = -2^{55}$ across all four output lanes, while preserving full $R_F \ge 8$ maintains the margin at $R_P = 22$.
+
+\appendix
+\section{Standalone Reproducibility and Verification Artifact}
+\label{app:repro}
+
+Every claim, constant, table entry, and all 37 witnesses in this paper can be independently cold-verified with zero network access and an empty environment (\texttt{env -i}) using standard \texttt{/usr/bin/gcc} and standard-library Python~3 inside \texttt{r04/release/}:
+\begin{verbatim}
+env -i /usr/bin/python3 verify_all.py
+\end{verbatim}
+This driver compiles the zero-shared-code ISO~C99 verifier \texttt{c\_verifier/\allowbreak verify\_\allowbreak poseidon64\_\allowbreak c99.c} with \texttt{-std=c99 -O2 -Wall -Wextra -Werror -pedantic}, executes its internal self-test suite (Goldilocks boundary math, NIST FIPS~202 SHAKE128 KAT, HorizenLabs \texttt{KAT12}, exact \texttt{RC8}/\texttt{RC12} Grain LFSR reproduction, permutation inversion $P^{-1}(P(x))=x$, and 23 negative mutation checks), cross-verifies all 37/37 positive witnesses and 14 live mutated negative witnesses against both the C99 binary and the independent pure-Python verifier (asserting bit-exact digest agreement), and checks LaTeX syntax and JSON table consistency.
+
+\begin{thebibliography}{99}
+
+\bibitem{eprint2026_1905}
+A.~Bak and M.~Hostettler, \emph{A Better Bivariate Resultant Attack on Round-Reduced Poseidon}, IACR Cryptology ePrint Archive 2026/1905, 2026.
+
+\bibitem{eprint2026_1692}
+A.~S.~Bhati, S.~Tariq, and T.~Ashur, \emph{How to Attack Poseidon via Smart Subspace Restriction}, IACR Cryptology ePrint Archive 2026/1692, 2026.
+
+\bibitem{fglm1993}
+FGLM Basis Conversion Algorithm (Faug\`ere--Gianni--Lazard--Mora), standard polynomial ideal change-of-ordering method referenced in Poseidon cryptanalysis~\cite{survey2024}.
+
+\bibitem{poseidon2}
+L.~Grassi, D.~Khovratovich, and M.~Schofnegger, Poseidon2 Permutation Specification, 2023 (official parameters in~\cite{horizenlabs,survey2024}).
+
+\bibitem{survey2024}
+L.~Grassi, C.~Rechberger, M.~Schofnegger, and D.~Khovratovich, Official Cryptanalysis Survey on Poseidon and Poseidon2, Poseidon Initiative, Nov.\ 2024.
+
+\bibitem{eprint2026_967}
+E.~Li and G.~Wang, \emph{Revisiting Linear Subspace Trails in Poseidon}, IACR Cryptology ePrint Archive 2026/967, 2026.
+
+\bibitem{eprint2026_1792}
+E.~Li, F.~Liu, and G.~Wang, \emph{Beyond Linear Subspace Trails: Nonlinear Subspaces for Gr\"obner Basis Attacks on Poseidon/Poseidon2 and Neptune}, IACR Cryptology ePrint Archive 2026/1792, 2026.
+
+\bibitem{horizenlabs}
+HorizenLabs, Official Poseidon2 Reference Implementation and Parameter Generator (\texttt{poseidon2\_rust\_params.sage}, \texttt{poseidon2.rs}), \url{https://github.com/HorizenLabs/poseidon2}.
+
+\bibitem{eprint2025_1916}
+Z.~Zhao, A.~Sanso, G.~Vitto, and J.~Ding, \emph{Graeffe-Based Attacks on Poseidon and NTT Lower Bounds}, IACR Cryptology ePrint Archive 2025/1916, 2025.
+
+\bibitem{eprint2025_954}
+L.~Grassi, K.~Koschatko, and C.~Rechberger, \emph{Poseidon and Neptune: Gr\"obner Basis Cryptanalysis Exploiting Subspace Trails}, IACR Cryptology ePrint Archive 2025/954, 2025.
+
+\bibitem{eprint2026_306}
+S.-P.~Merz and \`A.~Rodr\'iguez Garc\'ia, \emph{Skipping Class: Algebraic Attacks exploiting weak matrices and operation modes of Poseidon2(b)}, IACR Cryptology ePrint Archive 2026/306, 2026.
+
+\bibitem{poseidoninit}
+Poseidon Initiative / Ethereum Foundation, Attack Reward Program 2026, \url{https://www.poseidon-initiative.info/}, verified open Dec.\ 18, 2026.
+
+\bibitem{ppl157}
+Prize Problem Ledger, PPL~157: Reduced-Round Attack on Poseidon-64, \url{https://prizeproblems.org/problems/157/}, verified open Dec.\ 18, 2026.
+
+\bibitem{eprint2026_3174}
+H.~Suo, S.~Chen, G.~Liu, and M.~Wang, \emph{Improved Dixon Resultants: Applications to Poseidon}, IACR Cryptology ePrint Archive 2026/3174, 2026.
+
+\bibitem{vow1999}
+P.~C.~van Oorschot and M.~J.~Wiener, Deterministic Pollard-$\rho$ / Cycle-Finding Collision Search ($O(1)$ memory via canonical-root map).
+
+\bibitem{wiedemann1986}
+D.~H.~Wiedemann, Sparse Krylov / Minimal-Polynomial Method over Finite Fields (paired with FGLM~\cite{fglm1993}).
+
+\bibitem{bundleddata}
+PPL-157 Release Dataset, Empirical Benchmarks and Witness Verification Datasets (\texttt{data/*.json}, \texttt{witnesses/*.json}), bundled in \texttt{r04/release/}, Dec.\ 2026.
+
+\end{thebibliography}
+
+\end{document}

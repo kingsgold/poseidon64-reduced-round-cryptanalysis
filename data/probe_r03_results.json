@@ -1,0 +1,229 @@
+{
+  "theorem_g_sponge_rf2_rp0_to_22_all_m4_FREE_DRL_GB": true,
+  "theorem_g_sponge_rf2_rp0_to_22_all_m3_FREE_DRL_GB": true,
+  "rp0_decoupling_check": {
+    "RF": 2,
+    "RP": 0,
+    "nonzero_iv_tested": [
+      101,
+      202,
+      303,
+      404
+    ],
+    "decoupled_identity_and_zero_equivalence_exact": true
+  },
+  "rp1_nonzero_iv_algebraic_identity": {
+    "RF": 2,
+    "RP": 1,
+    "exact_system_identity_verified": true
+  },
+  "sweep": [
+    {
+      "RP": 0,
+      "m4_dim": 4,
+      "m4_rank": 4,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 3,
+      "m3_rank": 3,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 1,
+      "m4_dim": 5,
+      "m4_rank": 5,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 4,
+      "m3_rank": 4,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 2,
+      "m4_dim": 6,
+      "m4_rank": 6,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 5,
+      "m3_rank": 5,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 3,
+      "m4_dim": 7,
+      "m4_rank": 7,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 6,
+      "m3_rank": 6,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 4,
+      "m4_dim": 8,
+      "m4_rank": 8,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 7,
+      "m3_rank": 7,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 5,
+      "m4_dim": 9,
+      "m4_rank": 9,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 8,
+      "m3_rank": 8,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 6,
+      "m4_dim": 10,
+      "m4_rank": 10,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 9,
+      "m3_rank": 9,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 7,
+      "m4_dim": 11,
+      "m4_rank": 11,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 10,
+      "m3_rank": 10,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 8,
+      "m4_dim": 12,
+      "m4_rank": 12,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 11,
+      "m3_rank": 11,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 9,
+      "m4_dim": 13,
+      "m4_rank": 13,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 12,
+      "m3_rank": 12,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 10,
+      "m4_dim": 14,
+      "m4_rank": 14,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 13,
+      "m3_rank": 13,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 11,
+      "m4_dim": 15,
+      "m4_rank": 15,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 14,
+      "m3_rank": 14,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 12,
+      "m4_dim": 16,
+      "m4_rank": 16,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 15,
+      "m3_rank": 15,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 13,
+      "m4_dim": 17,
+      "m4_rank": 17,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 16,
+      "m3_rank": 16,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 14,
+      "m4_dim": 18,
+      "m4_rank": 18,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 17,
+      "m3_rank": 17,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 15,
+      "m4_dim": 19,
+      "m4_rank": 19,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 18,
+      "m3_rank": 18,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 16,
+      "m4_dim": 20,
+      "m4_rank": 20,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 19,
+      "m3_rank": 19,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 17,
+      "m4_dim": 21,
+      "m4_rank": 21,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 20,
+      "m3_rank": 20,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 18,
+      "m4_dim": 22,
+      "m4_rank": 22,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 21,
+      "m3_rank": 21,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 19,
+      "m4_dim": 23,
+      "m4_rank": 23,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 22,
+      "m3_rank": 22,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 20,
+      "m4_dim": 24,
+      "m4_rank": 24,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 23,
+      "m3_rank": 23,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 21,
+      "m4_dim": 25,
+      "m4_rank": 25,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 24,
+      "m3_rank": 24,
+      "m3_FREE_DRL_GB": true
+    },
+    {
+      "RP": 22,
+      "m4_dim": 26,
+      "m4_rank": 26,
+      "m4_FREE_DRL_GB": true,
+      "m3_dim": 25,
+      "m3_rank": 25,
+      "m3_FREE_DRL_GB": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "RF4_RP1_aligned_krylov": {
+    "RF": 4,
+    "RP": 1,
+    "total_rounds": 5,
+    "naive_degree_7_pow_5": 16807,
+    "verified_exact_deg_Y": 49,
+    "verified_exact_deg_X": 343,
+    "aligned_krylov_7x_reduction_confirmed": true
+  },
+  "RF6_RP0_cascaded_2full_skip": {
+    "RF": 6,
+    "RP": 0,
+    "total_rounds": 6,
+    "naive_degree_7_pow_6": 117649,
+    "expected_reduced_degree_7_pow_4": 2401,
+    "verified_exact_degree": 2401,
+    "cascaded_2full_skip_on_RF6_confirmed": true
+  }
+}

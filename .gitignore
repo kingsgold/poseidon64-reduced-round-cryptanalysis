@@ -1,0 +1,6 @@
+verify_poseidon64_c99
+__pycache__/
+*.pyc
+*.aux
+*.log
+*.out
