@@ -35,6 +35,10 @@ RELEASE_DIR = Path(__file__).resolve().parent
 P_GOLDILOCKS = (1 << 64) - (1 << 32) + 1
 
 ALLOWED_PACKAGES = {
+    "fontenc",
+    "lmodern",
+    "microtype",
+    "xurl",
     "geometry",
     "amsmath",
     "amssymb",
